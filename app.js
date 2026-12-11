@@ -141,11 +141,68 @@ const THEMES = {
   },
 };
 
-// ==================== 圣诞背景音乐曲库（含 BPM 节奏曲线参数） ====================
+// 按曲目缓动指数定制对称非线性 S 曲线
+const easeInOutPower = (t, p = 2.2) => {
+  const x = clamp(t, 0, 1);
+  return x < 0.5 ? 0.5 * Math.pow(2 * x, p) : 1 - 0.5 * Math.pow(2 * (1 - x), p);
+};
+
+// ==================== 圣诞背景音乐曲库（三首 BGM 各自定制节拍时间轴与缓动曲线） ====================
 const TRACKS = {
-  star: { title: '圣诞星 - 周杰伦', src: 'music/圣诞星-周杰伦.m4a', bpm: 78, tempoScale: 0.94 },
-  last: { title: 'Last Christmas', src: 'music/Last Christmas.m4a', bpm: 108, tempoScale: 1.02 },
-  all: { title: 'All I Want for Christmas Is You', src: 'music/All I Want for Christmas Is You.m4a', bpm: 150, tempoScale: 1.12 },
+  star: {
+    title: '圣诞星 - 周杰伦',
+    src: 'music/圣诞星-周杰伦.m4a',
+    bpm: 78,
+    easePower: 1.85,
+    // 78 BPM 抒情 R&B（每小节 ~3.08s）：悠然广角穿越 -> 静谧凝视主星球 -> 温柔化为银河 -> 丝滑聚树
+    cues: {
+      arrive: 6.1,
+      shatter: 9.0,
+      galaxyPeak: 13.8,
+      treeStart: 14.2,
+      ribbonStart: 19.6,
+      topperStart: 21.4,
+      greetingStart: 22.8,
+      warpFov: 96,
+      galaxySpin: 0.62,
+    },
+  },
+  last: {
+    title: 'Last Christmas',
+    src: 'music/Last Christmas.m4a',
+    bpm: 108,
+    easePower: 2.2,
+    // 108 BPM 80s 合成器流行（每小节 ~2.22s）：流畅穿行 -> 稳健刹停主星球 -> 踩拍展开银河 -> 律动聚树
+    cues: {
+      arrive: 5.2,
+      shatter: 7.7,
+      galaxyPeak: 11.9,
+      treeStart: 12.2,
+      ribbonStart: 17.2,
+      topperStart: 18.8,
+      greetingStart: 20.1,
+      warpFov: 98,
+      galaxySpin: 0.78,
+    },
+  },
+  all: {
+    title: 'All I Want for Christmas Is You',
+    src: 'music/All I Want for Christmas Is You.m4a',
+    bpm: 150,
+    easePower: 2.6,
+    // 150 BPM 欢快圣诞爆发曲：疾驰超广角跃迁 -> 紧致急停蓄力 -> 爆发式化为璀璨银河 -> 高能螺旋成树
+    cues: {
+      arrive: 4.4,
+      shatter: 6.5,
+      galaxyPeak: 10.3,
+      treeStart: 10.6,
+      ribbonStart: 15.2,
+      topperStart: 16.6,
+      greetingStart: 17.8,
+      warpFov: 104,
+      galaxySpin: 0.96,
+    },
+  },
 };
 
 // ==================== 默认配置、自定义三色调色盘与超短差分分享链接 ====================
@@ -1030,16 +1087,13 @@ const warpMat = new THREE.LineBasicMaterial({
 const warpLines = new THREE.LineSegments(warpGeo, warpMat);
 cosmicGroup.add(warpLines);
 
-// 6 颗主题同色系星环星球：
-// 广角穿越时依次近距离掠过，急停回拉后全部 6 颗同时悬停在镜头前，然后一起化为星尘粉末合成圣诞树！
+// 3 颗广角掠过配角星球（制造高速穿越纵深）+ 1 颗居中唯一主星环星球（缓停特写 -> 化粉展开成银河）
 const planetRecords = [];
 const PLANET_SPECS = [
-  { pos: [-215, 92, 165], r: 58, ring: [78, 134], tilt: [1.16, 0.34], seed: 1.4, weight: 0.17 },
-  { pos: [222, -62, 115], r: 66, ring: [88, 152], tilt: [1.34, -0.42], seed: 3.7, weight: 0.19 },
-  { pos: [-148, -124, -45], r: 46, ring: [62, 106], tilt: [1.06, 0.54], seed: 5.9, weight: 0.14 },
-  { pos: [162, 134, -85], r: 50, ring: [68, 118], tilt: [1.24, -0.32], seed: 7.3, weight: 0.15 },
-  { pos: [-132, 168, -135], r: 40, ring: [54, 92], tilt: [1.12, 0.28], seed: 8.6, weight: 0.12 },
-  { pos: [0, 8, -10], r: 68, ring: [92, 162], tilt: [1.26, 0.22], seed: 10.2, weight: 0.23 },
+  { pos: [-320, 125, 1620], r: 64, ring: [86, 146], tilt: [1.14, 0.36], seed: 1.4, isHero: false },
+  { pos: [330, -92, 1120], r: 72, ring: [96, 162], tilt: [1.34, -0.44], seed: 3.7, isHero: false },
+  { pos: [-265, -135, 650], r: 54, ring: [72, 122], tilt: [1.08, 0.52], seed: 5.9, isHero: false },
+  { pos: [0, 12, 0], r: 86, ring: [114, 212], tilt: [1.20, 0.24], seed: 10.2, isHero: true },
 ];
 
 for (const spec of PLANET_SPECS) {
@@ -1264,7 +1318,7 @@ const orbHeadSprite = new THREE.Sprite(orbHeadMat);
 orbHeadSprite.scale.set(82, 82, 1);
 stageGroup.add(orbHeadSprite);
 
-// ==================== 24,000 颗超密圣诞树粒子（直接源自 6 颗星球与星环的粉末） ====================
+// ==================== 24,000 颗超密粒子（唯一主星球崩解 -> 3D 旋臂银河 -> 贝塞尔曲线聚树） ====================
 const TREE_COUNT = 24000;
 const treePositions = new Float32Array(TREE_COUNT * 3);
 const treeColors = new Float32Array(TREE_COUNT * 3);
@@ -1273,91 +1327,94 @@ const treePhases = new Float32Array(TREE_COUNT);
 const treeAlphas = new Float32Array(TREE_COUNT);
 const treeKinds = new Float32Array(TREE_COUNT);
 
-// 使用扁平 TypedArray 存储 24,000 颗粒子的多阶段坐标，保证手机端与电脑端都稳定满帧
+// 扁平 TypedArray 存储 24,000 颗粒子的单星球源点、切线发射控制点、3D 旋臂银河与圣诞树坐标
 const ptOriginX = new Float32Array(TREE_COUNT);
 const ptOriginY = new Float32Array(TREE_COUNT);
 const ptOriginZ = new Float32Array(TREE_COUNT);
-const ptBurstX = new Float32Array(TREE_COUNT);
-const ptBurstY = new Float32Array(TREE_COUNT);
-const ptBurstZ = new Float32Array(TREE_COUNT);
-const ptVortexAngle = new Float32Array(TREE_COUNT);
-const ptVortexR = new Float32Array(TREE_COUNT);
-const ptVortexY = new Float32Array(TREE_COUNT);
+const ptTangentX = new Float32Array(TREE_COUNT);
+const ptTangentY = new Float32Array(TREE_COUNT);
+const ptTangentZ = new Float32Array(TREE_COUNT);
+const ptGalAngle = new Float32Array(TREE_COUNT);
+const ptGalR = new Float32Array(TREE_COUNT);
+const ptGalY = new Float32Array(TREE_COUNT);
+const ptGalSpeed = new Float32Array(TREE_COUNT);
 const ptTargetX = new Float32Array(TREE_COUNT);
 const ptTargetY = new Float32Array(TREE_COUNT);
 const ptTargetZ = new Float32Array(TREE_COUNT);
 const ptHeightNorm = new Float32Array(TREE_COUNT);
 const ptBaseAlpha = new Float32Array(TREE_COUNT);
 const ptGrowDelay = new Float32Array(TREE_COUNT);
-const ptPowderDelay = new Float32Array(TREE_COUNT);
+const ptPeelDelay = new Float32Array(TREE_COUNT);
 const ptSwirlDir = new Float32Array(TREE_COUNT);
 const ptRole = new Uint8Array(TREE_COUNT);
 
-// 按星球权重分配 24,000 颗粉末源点
-const planetCumWeights = [];
-let wAcc = 0;
-for (const sp of PLANET_SPECS) {
-  wAcc += sp.weight;
-  planetCumWeights.push(wAcc);
-}
+const heroSpec = PLANET_SPECS.find((sp) => sp.isHero) || PLANET_SPECS[PLANET_SPECS.length - 1];
 const tmpVec = new THREE.Vector3();
-const tmpEuler = new THREE.Euler();
+const tmpEuler = new THREE.Euler(heroSpec.tilt[0], heroSpec.tilt[1], 0);
 
 for (let i = 0; i < TREE_COUNT; i++) {
-  // 1) 归属哪一颗星球（所有 6 颗星球全部参与化粉！）
-  const pick = Math.random() * wAcc;
-  let pIdx = 0;
-  while (pIdx < planetCumWeights.length - 1 && pick > planetCumWeights[pIdx]) pIdx++;
-  const spec = PLANET_SPECS[pIdx];
-
-  const fromRing = Math.random() < 0.34;
+  // 1) 全部 24,000 颗粒子精准诞生于唯一主星球表面、内核与星环
+  const fromRing = Math.random() < 0.36;
   let ox, oy, oz;
   let nx, ny, nz;
-  if (!fromRing) {
+  let peelDelay;
+
+  if (fromRing) {
+    const ang = Math.random() * TAU;
+    const ringFrac = Math.random();
+    const rad = lerp(heroSpec.ring[0], heroSpec.ring[1], ringFrac);
+    tmpVec.set(Math.cos(ang) * rad, Math.sin(ang) * rad, (Math.random() - 0.5) * 5.0);
+    tmpVec.applyEuler(tmpEuler);
+    ox = heroSpec.pos[0] + tmpVec.x;
+    oy = heroSpec.pos[1] + tmpVec.y;
+    oz = heroSpec.pos[2] + tmpVec.z;
+    const len = Math.max(1, tmpVec.length());
+    nx = tmpVec.x / len;
+    ny = tmpVec.y / len;
+    nz = tmpVec.z / len;
+    // 星环外沿最先化粉飘散
+    peelDelay = (1 - ringFrac) * 0.28 + Math.random() * 0.08;
+  } else {
     const cosPhi = 2 * Math.random() - 1;
     const sinPhi = Math.sqrt(Math.max(0, 1 - cosPhi * cosPhi));
     const theta = Math.random() * TAU;
-    const rad = spec.r * (0.90 + Math.random() * 0.14);
+    const isCore = Math.random() < 0.24;
+    const rad = isCore ? heroSpec.r * (0.28 + Math.random() * 0.56) : heroSpec.r * (0.90 + Math.random() * 0.13);
     nx = sinPhi * Math.cos(theta);
     ny = cosPhi;
     nz = sinPhi * Math.sin(theta);
-    ox = spec.pos[0] + nx * rad;
-    oy = spec.pos[1] + ny * rad;
-    oz = spec.pos[2] + nz * rad;
-  } else {
-    const ang = Math.random() * TAU;
-    const rad = lerp(spec.ring[0], spec.ring[1], Math.random());
-    tmpVec.set(Math.cos(ang) * rad, Math.sin(ang) * rad, (Math.random() - 0.5) * 4.5);
-    tmpEuler.set(spec.tilt[0], spec.tilt[1], 0);
-    tmpVec.applyEuler(tmpEuler);
-    ox = spec.pos[0] + tmpVec.x;
-    oy = spec.pos[1] + tmpVec.y;
-    oz = spec.pos[2] + tmpVec.z;
-    const len = Math.max(1, tmpVec.length());
-    nx = tmpVec.x / len;
-    ny = tmpVec.y / len + 0.15;
-    nz = tmpVec.z / len;
+    ox = heroSpec.pos[0] + nx * rad;
+    oy = heroSpec.pos[1] + ny * rad;
+    oz = heroSpec.pos[2] + nz * rad;
+    // 地表与赤道先剥离，高亮内核最后迸发
+    peelDelay = isCore ? 0.52 + Math.random() * 0.32 : 0.20 + (1 - Math.abs(ny)) * 0.24 + Math.random() * 0.18;
   }
 
   ptOriginX[i] = ox;
   ptOriginY[i] = oy;
   ptOriginZ[i] = oz;
+  ptPeelDelay[i] = peelDelay;
 
-  // 星球化为粉末瞬间的爆散漂浮向量
-  const burstDist = 36 + Math.random() * 115;
-  ptBurstX[i] = ox + nx * burstDist + (Math.random() - 0.5) * 42;
-  ptBurstY[i] = oy + ny * burstDist + (Math.random() - 0.5) * 42;
-  ptBurstZ[i] = oz + nz * burstDist + (Math.random() - 0.5) * 42;
-  ptPowderDelay[i] = Math.random() * 0.34;
+  // 切线惯性甩出控制点（绕 Y 轴切向 + 法向微扬，形成丝滑弧线而非直线爆开）
+  const burstDist = 75 + Math.random() * 145;
+  const tanX = -nz;
+  const tanZ = nx;
+  ptTangentX[i] = ox + (nx * 0.55 + tanX * 0.85) * burstDist;
+  ptTangentY[i] = oy + ny * burstDist * 0.65 + (Math.random() - 0.5) * 44;
+  ptTangentZ[i] = oz + (nz * 0.55 + tanZ * 0.85) * burstDist;
 
-  // 2) 星尘旋涡汇聚阶段（围绕圣诞树底座形成璀璨银河旋涡）
+  // 2) 壮观 3D 三旋臂对数银河（银心致密核球 + 三条舒展星尘旋臂）
+  const isBulge = Math.random() < 0.18;
   const arm = i % 3;
-  const vNorm = Math.pow(Math.random(), 0.62);
-  ptVortexR[i] = 16 + vNorm * 290;
-  ptVortexAngle[i] = (arm * TAU) / 3 + vNorm * 4.6 + (Math.random() - 0.5) * (0.75 + vNorm * 0.55);
-  ptVortexY[i] = TREE_BOTTOM + 6 + (Math.random() - 0.5) * (24 + (1 - vNorm) * 32);
+  const vNorm = isBulge ? Math.pow(Math.random(), 1.8) * 0.26 : 0.12 + Math.pow(Math.random(), 0.72) * 0.88;
+  ptGalR[i] = 14 + vNorm * 355;
+  const armSpread = isBulge ? Math.random() * TAU : (Math.random() - 0.5) * (0.48 + vNorm * 0.62);
+  ptGalAngle[i] = (arm * TAU) / 3 + vNorm * 5.2 + armSpread;
+  ptGalY[i] = (Math.random() - 0.5) * (isBulge ? 46 * (1 - vNorm * 2.0) : 14 + (1 - vNorm) * 24);
+  // 开普勒差速旋转：内圈略快，外臂舒缓
+  ptGalSpeed[i] = lerp(1.38, 0.72, vNorm);
 
-  // 3) 最终超密圣诞树目标坐标（饱满外轮廓松针 + 璀璨体积内核）
+  // 3) 最终超密圣诞树目标坐标（饱满 13 层松针轮廓 + 璀璨体积内核）
   const u = Math.random();
   const h = 1 - Math.pow(u, 0.58);
   const theta = Math.random() * TAU;
@@ -1370,8 +1427,9 @@ for (let i = 0; i < TREE_COUNT; i++) {
   ptTargetZ[i] = Math.sin(theta) * r;
   ptTargetY[i] = TREE_BOTTOM + h * TREE_HEIGHT + droop + (Math.random() - 0.5) * 5.0;
   ptHeightNorm[i] = h;
-  ptGrowDelay[i] = h * 0.48 + (theta / TAU) * 0.14 + Math.random() * 0.12;
-  ptSwirlDir[i] = Math.random() < 0.5 ? 1 : -1;
+  // 银河外臂先汇入树底，银心随后螺旋攀升至树尖
+  ptGrowDelay[i] = h * 0.54 + (1 - vNorm) * 0.22 + Math.random() * 0.14;
+  ptSwirlDir[i] = Math.random() < 0.78 ? 1 : -1;
 
   const isOuter = shellBias > 0.84;
   const roll = Math.random();
@@ -1758,26 +1816,24 @@ function applyThemeColorsToScene(themeKey) {
   topGeo.attributes.color.needsUpdate = true;
 }
 
-// ==================== 史诗广角星际穿越样条（掠过星系群 -> 弧线急停全景定格 6 颗星球） ====================
+// ==================== 广角星际穿越样条（掠过外围星球 -> 丝滑缓停在唯一主星球正前方） ====================
 const introCamCurve = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(0, 125, 2150),
-  new THREE.Vector3(-190, 95, 1480),
-  new THREE.Vector3(210, -45, 920),
-  new THREE.Vector3(-95, 58, 430),
-  new THREE.Vector3(120, 42, 340),
-  new THREE.Vector3(0, 26, 650),
+  new THREE.Vector3(0, 128, 2240),
+  new THREE.Vector3(-195, 84, 1540),
+  new THREE.Vector3(185, -36, 980),
+  new THREE.Vector3(-68, 42, 580),
+  new THREE.Vector3(0, 22, 355),
 ]);
 
 const introLookCurve = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(-140, 65, 950),
-  new THREE.Vector3(150, -30, 420),
-  new THREE.Vector3(-85, 35, 110),
-  new THREE.Vector3(25, 10, -10),
-  new THREE.Vector3(0, 8, -10),
-  new THREE.Vector3(0, 8, -10),
+  new THREE.Vector3(-120, 52, 920),
+  new THREE.Vector3(110, -24, 420),
+  new THREE.Vector3(-28, 18, 120),
+  new THREE.Vector3(0, 12, 0),
+  new THREE.Vector3(0, 12, 0),
 ]);
 
-// ==================== 实时 BGM 频谱分析与节奏变速同步 ====================
+// ==================== 实时三频段 BGM 频谱分析与平滑节拍缓动引擎 ====================
 let musicEnabled = false;
 let audioFadeRaf = null;
 let loadedTrackKey = null;
@@ -1787,6 +1843,8 @@ let freqData = null;
 let mediaSourceBound = false;
 let smoothedBass = 0;
 let smoothedMid = 0;
+let smoothedTreble = 0;
+let smoothedBeatPulse = 0;
 
 function ensureAudioAnalyser() {
   if (mediaSourceBound) {
@@ -1799,7 +1857,7 @@ function ensureAudioAnalyser() {
     audioCtx = new AC();
     analyser = audioCtx.createAnalyser();
     analyser.fftSize = 256;
-    analyser.smoothingTimeConstant = 0.82;
+    analyser.smoothingTimeConstant = 0.85;
     freqData = new Uint8Array(analyser.frequencyBinCount);
     const src = audioCtx.createMediaElementSource(bgmAudio);
     src.connect(analyser);
@@ -1812,25 +1870,45 @@ function ensureAudioAnalyser() {
 
 function sampleMusicEnergy(wallTimeSec) {
   const trackMeta = TRACKS[config.track] || TRACKS.star;
+  const beatHz = trackMeta.bpm / 60;
+  const barWave = 0.5 + 0.5 * Math.sin(wallTimeSec * (beatHz * 0.25) * TAU);
+
   if (musicEnabled && analyser && freqData && !bgmAudio.paused) {
     analyser.getByteFrequencyData(freqData);
     let bass = 0;
     for (let i = 0; i < 8; i++) bass += freqData[i];
-    bass = bass / (8 * 255);
+    bass /= 8 * 255;
+
     let mid = 0;
     for (let i = 8; i < 28; i++) mid += freqData[i];
-    mid = mid / (20 * 255);
-    smoothedBass = lerp(smoothedBass, bass, 0.18);
-    smoothedMid = lerp(smoothedMid, mid, 0.16);
+    mid /= 20 * 255;
+
+    let treble = 0;
+    for (let i = 28; i < 64; i++) treble += freqData[i];
+    treble /= 36 * 255;
+
+    smoothedBass = lerp(smoothedBass, bass, 0.14);
+    smoothedMid = lerp(smoothedMid, mid, 0.14);
+    smoothedTreble = lerp(smoothedTreble, treble, 0.12);
+    const targetPulse = clamp(smoothedBass * 0.68 + smoothedMid * 0.32 + barWave * 0.14, 0, 1);
+    smoothedBeatPulse = lerp(smoothedBeatPulse, targetPulse, 0.12);
   } else {
-    const beatHz = trackMeta.bpm / 60;
+    // 静音或未起播时按当前曲目真实 BPM 与四拍乐句合成丝滑节拍包络
     const wave = 0.5 + 0.5 * Math.sin(wallTimeSec * beatHz * TAU);
-    const synthBass = Math.pow(wave, 2.4) * 0.42;
-    const synthMid = (0.5 + 0.5 * Math.sin(wallTimeSec * beatHz * Math.PI + 0.8)) * 0.32;
-    smoothedBass = lerp(smoothedBass, synthBass, 0.12);
-    smoothedMid = lerp(smoothedMid, synthMid, 0.12);
+    const synthBass = Math.pow(wave, 2.2) * 0.44 + barWave * 0.12;
+    const synthMid = (0.5 + 0.5 * Math.sin(wallTimeSec * beatHz * Math.PI + 0.7)) * 0.32;
+    const synthTreble = (0.5 + 0.5 * Math.sin(wallTimeSec * beatHz * TAU * 1.5)) * 0.24;
+    smoothedBass = lerp(smoothedBass, synthBass, 0.10);
+    smoothedMid = lerp(smoothedMid, synthMid, 0.10);
+    smoothedTreble = lerp(smoothedTreble, synthTreble, 0.10);
+    smoothedBeatPulse = lerp(smoothedBeatPulse, clamp(smoothedBass * 0.75 + smoothedMid * 0.25, 0, 1), 0.10);
   }
-  return { bass: smoothedBass, mid: smoothedMid, tempoScale: trackMeta.tempoScale };
+  return {
+    bass: smoothedBass,
+    mid: smoothedMid,
+    treble: smoothedTreble,
+    beatPulse: smoothedBeatPulse,
+  };
 }
 
 function fadeAudioVolume(targetVol, durationMs = 680, onDone = null) {
@@ -1940,22 +2018,23 @@ function toggleMusic() {
   }
 }
 
-// ==================== 左侧动态代码脚本 ====================
+// ==================== 左侧动态代码脚本（自动对齐当前 BGM 时间轴） ====================
 function getCodeScript() {
+  const c = (TRACKS[config.track] || TRACKS.star).cues;
   const safeTitle = config.title.replace(/"/g, '\\"');
-  const topperFn = config.topper === 'star' ? 'star(dust)' : 'heart(dust)';
+  const topperFn = config.topper === 'star' ? 'star(galaxy)' : 'heart(galaxy)';
   return [
-    { num: 1, text: '// Cosmic Christmas Eve', start: 0.4, end: 1.2 },
-    { num: 2, text: `await galaxy.wideWarp("${config.theme}");`, start: 1.4, end: 2.8 },
-    { num: 3, text: 'await camera.brakeToAll(planets);', start: 7.4, end: 9.0 },
-    { num: 4, text: 'const dust = planets.shatterAll();', start: 10.4, end: 11.8 },
-    { num: 5, text: '', start: 11.8, end: 11.9 },
-    { num: 6, text: 'await dust.vortexTo(gift);', start: 12.6, end: 13.8 },
-    { num: 7, text: 'await gift.open().spiral();', start: 14.0, end: 15.2 },
-    { num: 8, text: 'tree.assembleFrom(dust);', start: 15.6, end: 17.0 },
-    { num: 9, text: 'await dust.trace(ribbon);', start: 19.6, end: 20.8 },
-    { num: 10, text: `tree.tip = ${topperFn};`, start: 21.6, end: 22.5 },
-    { num: 11, text: `write("${safeTitle}");`, start: 22.8, end: 23.8 },
+    { num: 1, text: '// Cosmic Christmas Eve', start: 0.3, end: 1.1 },
+    { num: 2, text: `await cosmos.wideWarp("${config.theme}");`, start: 1.2, end: 2.6 },
+    { num: 3, text: 'await camera.glideTo(heroPlanet);', start: c.arrive - 1.2, end: c.arrive + 0.2 },
+    { num: 4, text: 'const galaxy = heroPlanet.shatter();', start: c.shatter, end: c.shatter + 1.4 },
+    { num: 5, text: '', start: c.shatter + 1.5, end: c.shatter + 1.6 },
+    { num: 6, text: 'await galaxy.spinSpiralArms();', start: c.shatter + 2.0, end: c.galaxyPeak - 0.3 },
+    { num: 7, text: 'await galaxy.bezierWeave(tree);', start: c.treeStart, end: c.treeStart + 1.5 },
+    { num: 8, text: 'await gift.open().spiral();', start: c.treeStart + 1.8, end: c.treeStart + 3.1 },
+    { num: 9, text: 'await dust.trace(ribbon);', start: c.ribbonStart, end: c.ribbonStart + 1.2 },
+    { num: 10, text: `tree.tip = ${topperFn};`, start: c.topperStart, end: c.topperStart + 1.0 },
+    { num: 11, text: `write("${safeTitle}");`, start: c.greetingStart, end: c.greetingStart + 1.1 },
   ];
 }
 
@@ -1965,7 +2044,7 @@ function highlightJS(str) {
   return escaped
     .replace(/(".*?")/g, '<span class="tok-str">$1</span>')
     .replace(/\b(const|new|await)\b/g, '<span class="tok-kw">$1</span>')
-    .replace(/\b(wideWarp|brakeToAll|shatterAll|vortexTo|open|spiral|assembleFrom|trace|heart|star|write)\b/g, '<span class="tok-fn">$1</span>');
+    .replace(/\b(wideWarp|glideTo|shatter|spinSpiralArms|bezierWeave|open|spiral|trace|heart|star|write)\b/g, '<span class="tok-fn">$1</span>');
 }
 
 let lastCodeHtml = '';
@@ -1977,6 +2056,7 @@ function updateCodeOverlay(t) {
   else codePanel.classList.remove('visible');
 
   const script = getCodeScript();
+  const c = (TRACKS[config.track] || TRACKS.star).cues;
   let html = '';
   let activeIdx = -1;
   for (let i = 0; i < script.length; i++) {
@@ -1990,7 +2070,7 @@ function updateCodeOverlay(t) {
       const frac = clamp((t - line.start) / Math.max(0.01, line.end - line.start), 0, 1);
       visibleText = line.text.slice(0, Math.floor(frac * line.text.length));
     }
-    const showCursor = i === activeIdx && t < 27.0;
+    const showCursor = i === activeIdx && t < c.greetingStart + 4.2;
     html +=
       `<div class="code-line">` +
       `<span class="line-num">${line.text === '' && i < activeIdx ? '' : line.num}</span>` +
@@ -2004,7 +2084,7 @@ function updateCodeOverlay(t) {
   }
 }
 
-// ==================== 右侧祝福文案 ====================
+// ==================== 右侧祝福文案（对齐当前 BGM 乐句浮现） ====================
 function buildGreetingDOM() {
   greetingTitleEl.textContent = config.title;
   greetingToEl.textContent = config.to;
@@ -2017,7 +2097,8 @@ function buildGreetingDOM() {
 
 let greetingState = -1;
 function updateGreetingOverlay(t) {
-  if (t < 22.8) {
+  const c = (TRACKS[config.track] || TRACKS.star).cues;
+  if (t < c.greetingStart) {
     if (greetingState !== 0) {
       greetingTitleEl.classList.remove('reveal');
       greetingToEl.classList.remove('reveal');
@@ -2026,17 +2107,17 @@ function updateGreetingOverlay(t) {
     }
     return;
   }
-  if (t >= 22.8 && greetingState < 1) {
+  if (t >= c.greetingStart && greetingState < 1) {
     greetingTitleEl.classList.add('reveal');
     greetingState = 1;
   }
-  if (t >= 23.7 && greetingState < 2) {
+  if (t >= c.greetingStart + 0.85 && greetingState < 2) {
     greetingToEl.classList.add('reveal');
     greetingState = 2;
   }
   const lineEls = greetingBodyEl.querySelectorAll('.greeting-line');
   lineEls.forEach((el, idx) => {
-    if (t >= 24.3 + idx * 0.46) el.classList.add('reveal');
+    if (t >= c.greetingStart + 1.45 + idx * 0.44) el.classList.add('reveal');
   });
 }
 
@@ -2357,9 +2438,13 @@ function render(now) {
   lastFrameTime = now;
   wallTime += rawDt;
 
-  const { bass, mid, tempoScale } = sampleMusicEnergy(wallTime);
-  const beatSurge = timelineTime < 9.6 ? bass * 0.28 : bass * 0.12;
-  timelineTime += rawDt * tempoScale * (1.0 + beatSurge);
+  const trackMeta = TRACKS[config.track] || TRACKS.star;
+  const c = trackMeta.cues;
+  const easeP = trackMeta.easePower || 2.2;
+  const { bass, mid, treble, beatPulse } = sampleMusicEnergy(wallTime);
+
+  // 严格按真实时间推进乐句时间轴，避免画面抽搐；所有缓动曲线与呼吸律动跟随当前 BGM 节拍
+  timelineTime += rawDt;
   const t = timelineTime;
 
   yawSpring.step(rawDt);
@@ -2393,65 +2478,86 @@ function render(now) {
     settingsBackdrop.style.opacity = '0';
   }
 
-  // ---- 1. 广角穿越动态 FOV 与跨端完全一致的相机轨道 ----
-  const rawIntro = clamp(t / 9.8, 0, 1);
-  // 非线性加速穿越 + 末尾平滑急停
-  const flightU = smootherstep(0, 1, Math.pow(rawIntro, 0.84));
-  const flyVelocity = Math.sin(rawIntro * Math.PI) * (1 - smoothstep(0.74, 1.0, rawIntro));
-
-  // 动态广角镜头：高速穿行时冲上 98° 超广角震撼透视，急停时柔缓收至 62° 全景定格，成树后落回 50°
-  const warpFovBoost = Math.pow(flyVelocity, 0.85) * (44 + bass * 8);
-  const stopToTreeBlend = smootherstep(11.6, 15.6, t);
-  const targetFov = lerp(58 + warpFovBoost, 50, stopToTreeBlend);
-  if (Math.abs(camera.fov - targetFov) > 0.04) {
-    camera.fov = lerp(camera.fov, targetFov, 0.16);
-    camera.updateProjectionMatrix();
-  }
+  // ---- 1. 四幕电影级相机运镜（广角穿越 -> 指数阻尼刹停单星球 -> 拉远摇高俯瞰银河 -> 平滑落回平视圣诞树） ----
+  const rawFly = clamp(t / c.arrive, 0, 1);
+  // 融合曲目专属 S 曲线与指数衰减阻尼，实现高速穿越后丝滑停在唯一主星球面前
+  const flightU = lerp(easeInOutPower(rawFly, easeP), easeOutExpo(rawFly), 0.42);
+  const flyVelocity = Math.sin(rawFly * Math.PI) * (1 - smoothstep(0.66, 1.0, rawFly));
 
   introCamCurve.getPoint(flightU, camPosVec);
   introLookCurve.getPoint(flightU, camLookVec);
 
-  // 停驻时根据屏幕宽高比做统一深度补偿，确保手机与电脑同时完整框住 6 颗星球与整棵圣诞树
-  const stopDistBoost = smootherstep(0.68, 1.0, rawIntro);
+  // 接近主星球时按宽高比补偿距离，确保手机与电脑同比例框住主星球与星环
+  const stopDistBoost = smootherstep(0.55, 1.0, rawFly);
   camPosVec.z *= lerp(1.0, aspectDistScale, stopDistBoost);
 
-  const orbitBlend = smootherstep(11.4, 15.2, t);
-  const baseTreeCamDist = (645 * aspectDistScale) / zoomSpring.value;
-  const orbitYaw = (t > 12.2 ? (t - 12.2) * 0.22 : 0) + yawSpring.value;
-  const orbitPitch = pitchSpring.value;
+  // 第二幕：主星球面前随 BGM 节拍轻柔呼吸悬停
+  const hoverMask = smootherstep(c.arrive - 0.7, c.arrive + 0.45, t) * (1 - smootherstep(c.shatter, c.shatter + 1.3, t));
+  const beatPhase = wallTime * (trackMeta.bpm / 60) * Math.PI * 0.5;
+  const hoverX = Math.sin(beatPhase) * 14 * hoverMask;
+  const hoverY = Math.cos(beatPhase * 0.85) * 7 * hoverMask;
+  const hoverZ = -beatPulse * 12 * hoverMask;
+  const heroCamX = camPosVec.x + hoverX + yawSpring.value * 36;
+  const heroCamY = camPosVec.y + hoverY;
+  const heroCamZ = camPosVec.z + hoverZ;
 
+  // 第三幕：单星球崩解为 3D 旋臂银河，镜头同步 Dolly-Out + Crane-Up 俯瞰星海
+  const galaxyCamU = easeInOutPower(clamp((t - c.shatter) / Math.max(0.1, c.galaxyPeak - c.shatter), 0, 1), easeP);
+  const galCamAngle = (t > c.shatter ? (t - c.shatter) * 0.12 : 0) + yawSpring.value * 0.45;
+  const galDist = 690 * aspectDistScale;
+  const galCamX = Math.sin(galCamAngle) * galDist;
+  const galCamY = 210 * lerp(1.0, 1.08, clamp(aspectDistScale - 1, 0, 1));
+  const galCamZ = Math.cos(galCamAngle) * galDist;
+
+  // 第四幕：银河通过三次贝塞尔曲线汇聚成树，镜头从高空优雅俯降回平视环绕
+  const treeCamU = easeInOutPower(clamp((t - c.treeStart) / Math.max(0.1, c.ribbonStart - c.treeStart), 0, 1), easeP);
+  const baseTreeCamDist = (645 * aspectDistScale) / zoomSpring.value;
+  const orbitYaw = (t > c.treeStart ? (t - c.treeStart) * (0.19 + mid * 0.05) : 0) + yawSpring.value;
+  const orbitPitch = pitchSpring.value;
   const treeCamX = Math.sin(orbitYaw) * Math.cos(orbitPitch) * baseTreeCamDist;
-  const treeCamY = 16 + Math.sin(orbitPitch) * baseTreeCamDist * 0.72;
+  const treeCamY = 18 + Math.sin(orbitPitch) * baseTreeCamDist * 0.72;
   const treeCamZ = Math.cos(orbitYaw) * Math.cos(orbitPitch) * baseTreeCamDist;
 
+  const midCamX = lerp(heroCamX, galCamX, galaxyCamU);
+  const midCamY = lerp(heroCamY, galCamY, galaxyCamU);
+  const midCamZ = lerp(heroCamZ, galCamZ, galaxyCamU);
+
   finalCamPos.set(
-    lerp(camPosVec.x + yawSpring.value * 40, treeCamX, orbitBlend),
-    lerp(camPosVec.y, treeCamY, orbitBlend),
-    lerp(camPosVec.z, treeCamZ, orbitBlend)
+    lerp(midCamX, treeCamX, treeCamU),
+    lerp(midCamY, treeCamY, treeCamU),
+    lerp(midCamZ, treeCamZ, treeCamU)
   );
   finalLookPos.set(
-    lerp(camLookVec.x, 0, orbitBlend),
-    lerp(camLookVec.y, 6, orbitBlend),
-    lerp(camLookVec.z, 0, orbitBlend)
+    lerp(lerp(camLookVec.x, 0, galaxyCamU), 0, treeCamU),
+    lerp(lerp(camLookVec.y, 4, galaxyCamU), 6, treeCamU),
+    lerp(lerp(camLookVec.z, 0, galaxyCamU), 0, treeCamU)
   );
+
+  // 动态广角镜头：高速穿行时冲至曲目定制超广角 FOV（96°~104°），停驻主星球收至 56°，俯瞰银河微扩至 60°，成树后落回 50°
+  const warpBoost = Math.pow(flyVelocity, 0.85) * (c.warpFov - 56 + bass * 4.5);
+  const targetFov = lerp(lerp(56 + warpBoost, 60 + beatPulse * 1.5, galaxyCamU), 50, treeCamU);
+  if (Math.abs(camera.fov - targetFov) > 0.04) {
+    camera.fov = lerp(camera.fov, targetFov, 0.14);
+    camera.updateProjectionMatrix();
+  }
 
   camera.position.copy(finalCamPos);
   camera.lookAt(finalLookPos);
   // 广角穿行时的电影级机翼侧倾（bank roll）
-  camera.rotation.z += Math.sin(flightU * Math.PI * 2.8) * 0.16 * flyVelocity * (1 - orbitBlend);
+  camera.rotation.z += Math.sin(flightU * Math.PI * 2.5) * 0.15 * flyVelocity * (1 - galaxyCamU);
 
   // ---- 2. 银河背景与超广角星际跃迁光痕 ----
   galBgMat.uniforms.uTime.value = wallTime;
-  galBgMat.uniforms.uBeat.value = bass;
-  galBgPoints.rotation.z = wallTime * 0.012;
+  galBgMat.uniforms.uBeat.value = beatPulse;
+  galBgPoints.rotation.z = wallTime * (0.01 + mid * 0.006);
 
-  const warpStrength = flyVelocity * (1 - orbitBlend);
-  warpMat.opacity = clamp(warpStrength * 0.78 * (0.72 + bass * 0.65), 0, 0.9);
+  const warpStrength = flyVelocity * (1 - galaxyCamU);
+  warpMat.opacity = clamp(warpStrength * 0.80 * (0.72 + bass * 0.55), 0, 0.92);
   if (warpMat.opacity > 0.01) {
-    const stretch = 1.4 + warpStrength * 4.4 + bass * 1.2;
+    const stretch = 1.4 + warpStrength * 4.6 + bass * 1.1;
     for (let i = 0; i < WARP_COUNT; i++) {
       const ws = warpSeeds[i];
-      ws.z += rawDt * (640 + warpStrength * 1450) * ws.spd;
+      ws.z += rawDt * (660 + warpStrength * 1480) * ws.spd;
       if (ws.z > camera.position.z + 240) ws.z = camera.position.z - 2100;
       const l = ws.len * stretch;
       warpPositions[i * 6] = ws.x;
@@ -2464,81 +2570,140 @@ function render(now) {
     warpGeo.attributes.position.needsUpdate = true;
   }
 
-  // ---- 3. 所有 6 颗星球定格停住 -> 同步全部化为发光粉末 ----
-  const allPlanetsDissolve = smootherstep(10.35, 12.35, t);
-  const allPlanetsVis = 1 - smootherstep(11.9, 12.65, t);
+  // ---- 3. 3 颗掠过配角星球自然退隐 + 唯一居中主星球随节拍蓄能并分层崩解 ----
+  const passingFade = 1 - smootherstep(c.arrive * 0.72, c.arrive + 0.5, t);
+  const heroDissolve = easeInOutPower(clamp((t - c.shatter) / 2.15, 0, 1), easeP);
+  const heroRingDissolve = easeInOutPower(clamp((t - (c.shatter - 0.18)) / 1.75, 0, 1), easeP);
+  const heroVis = 1 - smootherstep(c.shatter + 1.75, c.shatter + 2.45, t);
 
   for (let idx = 0; idx < planetRecords.length; idx++) {
     const p = planetRecords[idx];
     p.pMat.uniforms.uTime.value = wallTime;
-    p.pMat.uniforms.uBeat.value = bass;
+    p.pMat.uniforms.uBeat.value = beatPulse;
     p.rMat.uniforms.uTime.value = wallTime;
-    p.sphere.rotation.y = wallTime * (0.14 + idx * 0.025);
-    p.ringMesh.rotation.z = wallTime * (0.08 + idx * 0.015);
+    p.sphere.rotation.y = wallTime * (p.spec.isHero ? 0.16 : 0.12 + idx * 0.03);
+    p.ringMesh.rotation.z = wallTime * (p.spec.isHero ? 0.09 + beatPulse * 0.04 : 0.07 + idx * 0.02);
 
-    // 每颗星球带极微小错峰（0~0.18s），像连锁反应一样同时崩解化粉
-    const localDissolve = smootherstep(0, 1, clamp((allPlanetsDissolve - idx * 0.03) / 0.85, 0, 1));
-    p.pMat.uniforms.uDissolve.value = localDissolve;
-    p.rMat.uniforms.uDissolve.value = localDissolve;
-    p.grp.visible = allPlanetsVis > 0.004;
-    p.pMat.uniforms.uOpacity.value = allPlanetsVis;
-    p.rMat.uniforms.uOpacity.value = allPlanetsVis * 0.92;
-    p.haloMat.opacity = (0.46 + bass * 0.18 + localDissolve * 0.35) * allPlanetsVis;
+    if (p.spec.isHero) {
+      // 主星球在停驻期随 BGM 轻微脉动呼吸
+      const breatheScale = 1 + (beatPulse * 0.028 + bass * 0.018) * (1 - heroDissolve);
+      p.grp.scale.setScalar(breatheScale);
+      p.pMat.uniforms.uDissolve.value = heroDissolve;
+      p.rMat.uniforms.uDissolve.value = heroRingDissolve;
+      p.grp.visible = heroVis > 0.004;
+      p.pMat.uniforms.uOpacity.value = heroVis;
+      p.rMat.uniforms.uOpacity.value = heroVis * 0.94;
+      p.haloMat.opacity = (0.50 + beatPulse * 0.24 + heroDissolve * 0.42) * heroVis;
+    } else {
+      p.pMat.uniforms.uDissolve.value = 0;
+      p.rMat.uniforms.uDissolve.value = 0;
+      p.grp.visible = passingFade > 0.004;
+      p.pMat.uniforms.uOpacity.value = passingFade;
+      p.rMat.uniforms.uOpacity.value = passingFade * 0.88;
+      p.haloMat.opacity = (0.42 + bass * 0.14) * passingFade;
+    }
   }
 
-  // ---- 4. 24,000 颗超密粒子：6 颗星球同时化粉 -> 银河旋涡汇聚 -> 曲线螺旋合成圣诞树 ----
-  if (t >= 10.2) {
+  // ---- 4. 24,000 颗超密粒子：唯一主星球分层化粉 -> 三次贝塞尔曲线铺展 3D 旋臂银河 -> 螺旋贝塞尔聚合成树 ----
+  if (t >= c.shatter - 0.15) {
     treePoints.visible = true;
     treeMat.uniforms.uTime.value = wallTime;
-    treeMat.uniforms.uBeat.value = bass;
+    treeMat.uniforms.uBeat.value = beatPulse;
 
-    const powderAppear = smootherstep(10.25, 11.4, t);
-    const burstP = easeOutQuint(clamp((t - 10.4) / 2.2, 0, 1));
-    const vortexP = smootherstep(12.0, 15.2, t);
-    const shimmerWaveH = t > 20.4 ? 1.25 - (((t - 20.4) * (0.24 + mid * 0.16)) % 1.55) : -2;
-    const vortexSpin = (t - 12.0) * 0.92;
+    const shatterSpan = Math.max(1.8, (c.galaxyPeak - c.shatter) * 0.72);
+    const peelStagger = Math.min(1.55, (c.galaxyPeak - c.shatter) * 0.34);
+    const galSpinPhase = Math.max(0, t - c.shatter) * c.galaxySpin * (1 + bass * 0.06);
+
+    // 3D 银河盘面倾角（让俯瞰视角下的三条旋臂呈现电影级立体层次）
+    const tiltX = 0.34;
+    const tiltZ = -0.18;
+    const cosTX = Math.cos(tiltX);
+    const sinTX = Math.sin(tiltX);
+    const cosTZ = Math.cos(tiltZ);
+    const sinTZ = Math.sin(tiltZ);
+
+    const treeWindow = Math.max(2.6, c.ribbonStart - c.treeStart);
+    const treeDur = treeWindow * 0.62;
+    const treeStagger = treeWindow * 0.46;
+    const shimmerWaveH = t > c.topperStart - 0.5 ? 1.25 - (((t - (c.topperStart - 0.5)) * (0.24 + mid * 0.16)) % 1.55) : -2;
 
     for (let i = 0; i < TREE_COUNT; i++) {
-      // 阶段 A：星球表面与星环崩解化为微细发光粉末并轻微爆散漂浮
-      const lpBurst = smootherstep(0, 1, clamp((burstP - ptPowderDelay[i] * 0.55) / 0.68, 0, 1));
-      let x = lerp(ptOriginX[i], ptBurstX[i], lpBurst);
-      let y = lerp(ptOriginY[i], ptBurstY[i], lpBurst);
-      let z = lerp(ptOriginZ[i], ptBurstZ[i], lpBurst);
-
-      // 阶段 B：全部 6 颗星球的粉末被牵引汇入璀璨银河旋涡
-      if (vortexP > 0.0001) {
-        const curAng = ptVortexAngle[i] + vortexSpin;
-        const vx = Math.cos(curAng) * ptVortexR[i];
-        const vz = Math.sin(curAng) * ptVortexR[i];
-        const vy = ptVortexY[i];
-
-        const swirlArcV = Math.sin(vortexP * Math.PI) * 1.45 * ptSwirlDir[i];
-        const cv = Math.cos(swirlArcV);
-        const svA = Math.sin(swirlArcV);
-        const bx = lerp(x, vx, vortexP);
-        const bz = lerp(z, vz, vortexP);
-        x = bx * cv - bz * svA;
-        z = bx * svA + bz * cv;
-        y = lerp(y, vy, vortexP) + Math.sin(vortexP * Math.PI) * 32;
+      // 阶段 A：单星球星环 -> 地表 -> 内核依次剥离，沿 3D 三次贝塞尔曲线切线甩出并铺展为 3D 三旋臂银河
+      const peelStart = c.shatter + ptPeelDelay[i] * peelStagger;
+      const rawS = clamp((t - peelStart) / shatterSpan, 0, 1);
+      if (rawS <= 0.0001) {
+        treePositions[i * 3] = ptOriginX[i];
+        treePositions[i * 3 + 1] = ptOriginY[i];
+        treePositions[i * 3 + 2] = ptOriginZ[i];
+        treeAlphas[i] = 0;
+        continue;
       }
 
-      // 阶段 C：非线性曲线螺旋盘升，直接合成 24,000 颗超密 3D 圣诞树
-      const localGrow = smootherstep(0, 1, clamp((t - 15.1 - ptGrowDelay[i] * 2.55) / 2.95, 0, 1));
-      let aMult = powderAppear * lerp(0.95, 0.84, vortexP);
+      const uS = easeInOutPower(rawS, easeP);
+      const ang = ptGalAngle[i] + galSpinPhase * ptGalSpeed[i];
+      const gx0 = Math.cos(ang) * ptGalR[i];
+      const gy0 = ptGalY[i];
+      const gz0 = Math.sin(ang) * ptGalR[i];
 
-      if (localGrow > 0.0001) {
-        const bx = lerp(x, ptTargetX[i], localGrow);
-        const bz = lerp(z, ptTargetZ[i], localGrow);
-        const swirlArcT = Math.pow(1 - localGrow, 2.2) * 2.05 * ptSwirlDir[i];
-        const ca = Math.cos(swirlArcT);
-        const sa = Math.sin(swirlArcT);
-        x = bx * ca - bz * sa;
-        z = bx * sa + bz * ca;
-        y = lerp(y, ptTargetY[i], localGrow) + Math.sin(localGrow * Math.PI) * 16;
+      // 应用 3D 银河盘面旋转倾角
+      const gy1 = gy0 * cosTX - gz0 * sinTX;
+      const gz1 = gy0 * sinTX + gz0 * cosTX;
+      const gx = gx0 * cosTZ - gy1 * sinTZ;
+      const gy = gx0 * sinTZ + gy1 * cosTZ;
+      const gz = gz1;
+
+      let x, y, z;
+      if (uS < 0.9999) {
+        const om = 1 - uS;
+        const b0 = om * om * om;
+        const b1 = 3 * om * om * uS;
+        const b2 = 3 * om * uS * uS;
+        const b3 = uS * uS * uS;
+        // 控制点 2：顺旋臂切线弧度优雅落入银河平面
+        const c2x = gx * 0.72 - gz * 0.34;
+        const c2y = gy + 36;
+        const c2z = gz * 0.72 + gx * 0.34;
+        x = b0 * ptOriginX[i] + b1 * ptTangentX[i] + b2 * c2x + b3 * gx;
+        y = b0 * ptOriginY[i] + b1 * ptTangentY[i] + b2 * c2y + b3 * gy;
+        z = b0 * ptOriginZ[i] + b1 * ptTangentZ[i] + b2 * c2z + b3 * gz;
+      } else {
+        x = gx;
+        y = gy;
+        z = gz;
+      }
+
+      let aMult = smoothstep(0, 0.14, rawS) * lerp(1.05, 0.90, uS);
+
+      // 阶段 B：银河粒子分波次起飞，沿 3D 三次贝塞尔螺旋轨迹丝滑编织为 24,000 颗超密圣诞树
+      const rawG = clamp((t - (c.treeStart + ptGrowDelay[i] * treeStagger)) / treeDur, 0, 1);
+      if (rawG > 0.0001) {
+        const uG = lerp(easeInOutPower(rawG, easeP), easeOutQuint(rawG), 0.34);
+        const om = 1 - uG;
+        const b0 = om * om * om;
+        const b1 = 3 * om * om * uG;
+        const b2 = 3 * om * uG * uG;
+        const b3 = uG * uG * uG;
+
+        const sw = ptSwirlDir[i];
+        const tx = ptTargetX[i];
+        const ty = ptTargetY[i];
+        const tz = ptTargetZ[i];
+
+        // 控制点 1：沿银河切线顺势腾起；控制点 2：贴近树廓螺旋收拢落位
+        const c1x = x * 0.76 - z * 0.42 * sw;
+        const c1y = y + 48 + ptHeightNorm[i] * 58;
+        const c1z = z * 0.76 + x * 0.42 * sw;
+        const c2x = tx * 1.28 - tz * 0.52 * sw;
+        const c2y = lerp(y, ty, 0.76) + 20;
+        const c2z = tz * 1.28 + tx * 0.52 * sw;
+
+        x = b0 * x + b1 * c1x + b2 * c2x + b3 * tx;
+        y = b0 * y + b1 * c1y + b2 * c2y + b3 * ty;
+        z = b0 * z + b1 * c1z + b2 * c2z + b3 * tz;
 
         const waveDist = Math.abs(ptHeightNorm[i] - shimmerWaveH);
-        const waveBoost = waveDist < 0.095 ? Math.pow(1 - waveDist / 0.095, 1.5) * (0.50 + bass * 0.36) : 0;
-        aMult = lerp(aMult, 1.0, localGrow) + Math.sin(localGrow * Math.PI) * 0.25 + waveBoost + gesturePulse * 0.22;
+        const waveBoost = waveDist < 0.095 ? Math.pow(1 - waveDist / 0.095, 1.5) * (0.48 + bass * 0.34 + treble * 0.20) : 0;
+        aMult = lerp(aMult, 1.0, uG) + Math.sin(uG * Math.PI) * 0.24 + waveBoost + gesturePulse * 0.22;
       }
 
       treePositions[i * 3] = x;
@@ -2552,15 +2717,16 @@ function render(now) {
     treePoints.visible = false;
   }
 
-  // ---- 5. 3D 礼盒浮现开盒与能量波纹 ----
-  const introBoxVis = smootherstep(12.8, 13.7, t) * (1 - smootherstep(15.6, 16.8, t));
-  const permanentBoxVis = smootherstep(17.8, 19.6, t);
+  // ---- 5. 3D 礼盒浮现开盒与能量波纹（对齐当前 BGM 乐句节点） ----
+  const boxIntroStart = c.treeStart - 0.9;
+  const introBoxVis = smootherstep(boxIntroStart, boxIntroStart + 0.9, t) * (1 - smootherstep(c.treeStart + 1.8, c.treeStart + 3.0, t));
+  const permanentBoxVis = smootherstep(c.ribbonStart - 1.4, c.ribbonStart + 0.4, t);
   const boxAlpha = Math.max(introBoxVis, permanentBoxVis * 0.92);
 
   giftGroup.visible = boxAlpha > 0.01;
   if (giftGroup.visible) {
-    const openP = t < 17.0 ? smootherstep(13.6, 14.8, t) : 0;
-    const sc = t < 17.0 ? lerp(0.45, 1.12, smootherstep(12.8, 13.8, t)) : 0.88;
+    const openP = t < c.treeStart + 3.2 ? smootherstep(c.treeStart - 0.1, c.treeStart + 1.1, t) : 0;
+    const sc = t < c.treeStart + 3.2 ? lerp(0.45, 1.12, smootherstep(boxIntroStart, boxIntroStart + 1.0, t)) : 0.88;
     giftGroup.scale.setScalar(sc);
     giftGroup.rotation.y = wallTime * 0.25;
     lidPivot.rotation.x = -openP * 0.62;
@@ -2569,35 +2735,40 @@ function render(now) {
     boxBodyMat.opacity = boxAlpha * 0.28;
     boxEdgeMat.opacity = boxAlpha * 0.78;
     boxRibMat.opacity = boxAlpha * 0.88;
-    giftHaloMat.opacity = boxAlpha * (0.36 + openP * 0.38 + bass * 0.14);
+    giftHaloMat.opacity = boxAlpha * (0.36 + openP * 0.38 + beatPulse * 0.16);
   }
 
-  if (t >= 10.6 && t <= 12.6) {
-    const wp = easeOutQuint((t - 10.6) / 2.0);
-    const rScale = 24 + wp * 340;
+  if (t >= c.shatter + 0.1 && t <= c.shatter + 2.3) {
+    const wp = easeOutQuint((t - (c.shatter + 0.1)) / 2.2);
+    const rScale = 36 + wp * 380;
+    shockRing.position.set(0, 12, 0);
     shockRing.scale.set(rScale, rScale, 1);
-    shockRingMat.opacity = (1 - wp) * 0.56;
+    shockRingMat.opacity = (1 - wp) * 0.62;
     shockRing.visible = true;
-  } else if (t >= 13.8 && t <= 15.5) {
-    const wp = easeOutQuint((t - 13.8) / 1.7);
-    const rScale = 14 + wp * 210;
+  } else if (t >= c.treeStart + 0.2 && t <= c.treeStart + 2.0) {
+    const wp = easeOutQuint((t - (c.treeStart + 0.2)) / 1.8);
+    const rScale = 16 + wp * 215;
+    shockRing.position.set(0, TREE_BOTTOM - 4, 0);
     shockRing.scale.set(rScale, rScale, 1);
-    shockRingMat.opacity = (1 - wp) * 0.68;
+    shockRingMat.opacity = (1 - wp) * 0.66;
     shockRing.visible = true;
-  } else if (t > 18.0) {
+  } else if (t > c.ribbonStart - 1.0) {
     const rip = (wallTime * 0.28) % 1;
     const rScale = 52 + rip * 185;
+    shockRing.position.set(0, TREE_BOTTOM - 4, 0);
     shockRing.scale.set(rScale, rScale, 1);
-    shockRingMat.opacity = smootherstep(18.0, 20.0, t) * (1 - rip) * (0.24 + bass * 0.12);
+    shockRingMat.opacity = smootherstep(c.ribbonStart - 1.0, c.ribbonStart + 1.0, t) * (1 - rip) * (0.24 + beatPulse * 0.14);
     shockRing.visible = true;
   } else {
     shockRing.visible = false;
   }
 
   // ---- 6. 宽轨双螺旋光丝盘旋升空 ----
-  if (t >= 14.0 && t <= 19.2) {
-    const p = clamp((t - 14.0) / 4.6, 0, 1);
-    const fade = 1 - smootherstep(18.4, 19.2, t);
+  const spiralStart = c.treeStart + 0.35;
+  const spiralEnd = c.ribbonStart + 0.3;
+  if (t >= spiralStart && t <= spiralEnd) {
+    const p = clamp((t - spiralStart) / Math.max(0.1, spiralEnd - spiralStart - 0.55), 0, 1);
+    const fade = 1 - smootherstep(spiralEnd - 0.75, spiralEnd, t);
     const maxIdx = Math.max(1, Math.floor(p * SPIRAL_SEGMENTS));
 
     for (let i = 0; i <= SPIRAL_SEGMENTS; i++) {
@@ -2622,7 +2793,7 @@ function render(now) {
 
     const head = getSpiralPos(p, 0, 1.0);
     orbHeadSprite.position.set(head.x, head.y, head.z);
-    const headScale = (70 + smootherstep(0.84, 1.0, p) * 34) * (1 + bass * 0.22);
+    const headScale = (70 + smootherstep(0.84, 1.0, p) * 34) * (1 + beatPulse * 0.22);
     orbHeadSprite.scale.set(headScale, headScale, 1);
     orbHeadMat.opacity = 0.96 * fade;
     orbHeadSprite.visible = true;
@@ -2633,12 +2804,13 @@ function render(now) {
   }
 
   // ---- 7. 240 颗立体彩球装饰 ----
-  if (t > 17.6) {
+  const ornStart = c.ribbonStart - 1.8;
+  if (t > ornStart) {
     ornMesh.visible = true;
     for (let i = 0; i < ORNAMENT_COUNT; i++) {
       const o = ornData[i];
-      const op = smootherstep(0, 1, clamp((t - 17.6 - o.delay * 1.55) / 1.35, 0, 1));
-      const sc = o.scale * op * (0.92 + 0.08 * Math.sin(wallTime * 2.6 + o.phase) + bass * 0.14);
+      const op = easeOutQuint(clamp((t - ornStart - o.delay * 1.45) / 1.35, 0, 1));
+      const sc = o.scale * op * (0.92 + 0.08 * Math.sin(wallTime * 2.6 + o.phase) + beatPulse * 0.14);
       dummyObj.position.set(o.x, o.y, o.z);
       dummyObj.scale.setScalar(sc);
       dummyObj.updateMatrix();
@@ -2650,18 +2822,18 @@ function render(now) {
   }
 
   // ---- 8. 2,400 颗绕树螺旋流光带 ----
-  if (t >= 19.4) {
+  if (t >= c.ribbonStart) {
     ribbonPoints.visible = true;
     ribMat.uniforms.uTime.value = wallTime;
-    ribMat.uniforms.uBeat.value = bass;
-    const ribProg = smootherstep(19.4, 22.5, t);
+    ribMat.uniforms.uBeat.value = beatPulse;
+    const ribProg = easeInOutPower(clamp((t - c.ribbonStart) / 2.8, 0, 1), easeP);
     for (let i = 0; i < RIBBON_COUNT; i++) {
       const rd = ribData[i];
       if (rd.p > ribProg) {
         ribAlphas[i] = 0;
       } else {
         const headGlow = rd.p > ribProg - 0.055 && ribProg < 1 ? 1.55 : 1.0;
-        ribAlphas[i] = clamp(rd.baseAlpha * headGlow * (0.9 + bass * 0.22), 0, 1);
+        ribAlphas[i] = clamp(rd.baseAlpha * headGlow * (0.9 + beatPulse * 0.22), 0, 1);
       }
     }
     ribGeo.attributes.aAlpha.needsUpdate = true;
@@ -2670,12 +2842,12 @@ function render(now) {
   }
 
   // ---- 9. 960 颗 3D 树顶粒子（爱心 / 五角星手势变形） ----
-  if (t >= 21.4) {
+  if (t >= c.topperStart) {
     topperPoints.visible = true;
     topMat.uniforms.uTime.value = wallTime;
-    topMat.uniforms.uBeat.value = bass;
-    const topP = smootherstep(21.4, 23.6, t);
-    const pulse = 1 + 0.045 * Math.sin((t - 21.4) * 2.8) + bass * 0.06 + gesturePulse * 0.08;
+    topMat.uniforms.uBeat.value = beatPulse;
+    const topP = easeOutQuint(clamp((t - c.topperStart) / 2.2, 0, 1));
+    const pulse = 1 + 0.042 * Math.sin((t - c.topperStart) * 2.8) + beatPulse * 0.065 + gesturePulse * 0.08;
     const centerTopY = TREE_TOP + 30;
     const topSwirl = Math.pow(1 - topP, 2.2) * 2.2;
     const cts = Math.cos(topSwirl);
@@ -2698,7 +2870,7 @@ function render(now) {
     topGeo.attributes.aAlpha.needsUpdate = true;
 
     topperHalo.visible = true;
-    const hs = (96 + bass * 24 + gesturePulse * 26) * topP;
+    const hs = (96 + beatPulse * 24 + gesturePulse * 26) * topP;
     topperHalo.scale.set(hs, hs, 1);
     topperHaloMat.opacity = 0.44 * topP;
   } else {
@@ -2707,7 +2879,7 @@ function render(now) {
   }
 
   // ---- 10. 飘落星雪 ----
-  const snowFade = smootherstep(13.0, 18.0, t);
+  const snowFade = smootherstep(c.treeStart - 1.2, c.ribbonStart, t);
   snowMat.uniforms.uOpacity.value = snowFade;
   snowMat.uniforms.uTime.value = wallTime;
   if (snowFade > 0.01) {
@@ -2729,7 +2901,7 @@ function render(now) {
   renderer.clear();
   renderer.render(scene, camera);
 
-  const bloomStrength = lerp(0.0, 1.58, bloomLevel) * (0.94 + bass * 0.18);
+  const bloomStrength = lerp(0.0, 1.58, bloomLevel) * (0.93 + beatPulse * 0.20);
   if (bloomStrength > 0.008) {
     postQuad.material = thresholdMat;
     thresholdMat.uniforms.tDiffuse.value = sceneRT.texture;
