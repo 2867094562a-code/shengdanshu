@@ -2020,7 +2020,7 @@ function ensureAudioAnalyser() {
   }
 }
 
-function sampleMusicEnergy(wallTimeSec) {
+function sampleMusicEnergy(wallTimeSec, isTreePhase = false) {
   const trackMeta = TRACKS[config.track] || TRACKS.star;
   const beatHz = trackMeta.bpm / 60;
   const barWave = 0.5 + 0.5 * Math.sin(wallTimeSec * (beatHz * 0.25) * TAU);
@@ -2044,12 +2044,18 @@ function sampleMusicEnergy(wallTimeSec) {
     smoothedTreble = lerp(smoothedTreble, treble, 0.12);
     const targetPulse = clamp(smoothedBass * 0.68 + smoothedMid * 0.32 + barWave * 0.14, 0, 1);
     smoothedBeatPulse = lerp(smoothedBeatPulse, targetPulse, 0.12);
+  } else if (isTreePhase) {
+    // 成树后未放歌时平滑归零节拍脉冲，保持自然匀速旋转与柔和静态星光
+    smoothedBass = lerp(smoothedBass, 0, 0.08);
+    smoothedMid = lerp(smoothedMid, 0, 0.08);
+    smoothedTreble = lerp(smoothedTreble, 0, 0.08);
+    smoothedBeatPulse = lerp(smoothedBeatPulse, 0, 0.08);
   } else {
-    // 静音或未起播时按当前曲目真实 BPM 与四拍乐句合成丝滑节拍包络
+    // 开场穿越阶段静音时保留轻微乐句呼吸
     const wave = 0.5 + 0.5 * Math.sin(wallTimeSec * beatHz * TAU);
-    const synthBass = Math.pow(wave, 2.2) * 0.44 + barWave * 0.12;
-    const synthMid = (0.5 + 0.5 * Math.sin(wallTimeSec * beatHz * Math.PI + 0.7)) * 0.32;
-    const synthTreble = (0.5 + 0.5 * Math.sin(wallTimeSec * beatHz * TAU * 1.5)) * 0.24;
+    const synthBass = Math.pow(wave, 2.2) * 0.32 + barWave * 0.08;
+    const synthMid = (0.5 + 0.5 * Math.sin(wallTimeSec * beatHz * Math.PI + 0.7)) * 0.22;
+    const synthTreble = (0.5 + 0.5 * Math.sin(wallTimeSec * beatHz * TAU * 1.5)) * 0.18;
     smoothedBass = lerp(smoothedBass, synthBass, 0.10);
     smoothedMid = lerp(smoothedMid, synthMid, 0.10);
     smoothedTreble = lerp(smoothedTreble, synthTreble, 0.10);
@@ -2570,10 +2576,16 @@ function readFormIntoConfig() {
 // ==================== 主渲染循环 ====================
 let timelineTime = 0;
 let wallTime = 0;
+let treeOrbitAngle = 0;
+let galBgAngle = 0;
+let shimmerWavePhase = 0;
 let lastFrameTime = performance.now();
 
 function resetAnimation() {
   timelineTime = 0;
+  treeOrbitAngle = 0;
+  galBgAngle = 0;
+  shimmerWavePhase = 0;
   lastCodeHtml = '';
   greetingState = -1;
   lastFlightHapticTime = -1;
@@ -2600,11 +2612,12 @@ function render(now) {
   const trackMeta = TRACKS[config.track] || TRACKS.star;
   const c = trackMeta.cues;
   const easeP = trackMeta.easePower || 2.2;
-  const { bass, mid, treble, beatPulse } = sampleMusicEnergy(wallTime);
 
-  // 严格按真实时间推进乐句时间轴，避免画面抽搐；所有缓动曲线与呼吸律动跟随当前 BGM 节拍
+  // 严格按真实时间推进乐句时间轴，避免画面抽搐；无音乐时圣诞树自然匀速旋转
   timelineTime += rawDt;
   const t = timelineTime;
+  const isMusicActuallyPlaying = musicEnabled && !bgmAudio.paused;
+  const { bass, mid, treble, beatPulse } = sampleMusicEnergy(wallTime, t >= c.treeStart);
 
   yawSpring.step(rawDt);
   pitchSpring.step(rawDt);
@@ -2671,7 +2684,12 @@ function render(now) {
   // 第四幕：银河通过三次贝塞尔曲线汇聚成树，镜头从高空优雅俯降回平视环绕
   const treeCamU = easeInOutPower(clamp((t - c.treeStart) / Math.max(0.1, c.ribbonStart - c.treeStart), 0, 1), easeP);
   const baseTreeCamDist = (645 * aspectDistScale) / zoomSpring.value;
-  const orbitYaw = (t > c.treeStart ? (t - c.treeStart) * (0.19 + mid * 0.05) : 0) + yawSpring.value;
+  if (t > c.treeStart) {
+    // 采用增量角速度累加：无音乐时纯匀速自然旋转，有音乐时丝滑随节拍微调流速，绝不顿挫或回跳
+    const orbitSpeed = isMusicActuallyPlaying ? 0.20 + mid * 0.08 : 0.20;
+    treeOrbitAngle += rawDt * orbitSpeed;
+  }
+  const orbitYaw = treeOrbitAngle + yawSpring.value;
   const orbitPitch = pitchSpring.value;
   const treeCamX = Math.sin(orbitYaw) * Math.cos(orbitPitch) * baseTreeCamDist;
   const treeCamY = 18 + Math.sin(orbitPitch) * baseTreeCamDist * 0.72;
@@ -2736,7 +2754,6 @@ function render(now) {
     shatterHapticFired = true;
     triggerHaptic([36, 48, 28]);
   } else if (t >= c.treeStart) {
-    const isMusicActuallyPlaying = musicEnabled && !bgmAudio.paused;
     if (isMusicActuallyPlaying) {
       const beatPeriod = 60 / trackMeta.bpm;
       const minBeatGap = Math.max(0.28, beatPeriod * 0.55);
@@ -2756,7 +2773,8 @@ function render(now) {
   // ---- 2. 银河背景与超广角星际跃迁光痕 ----
   galBgMat.uniforms.uTime.value = wallTime;
   galBgMat.uniforms.uBeat.value = beatPulse;
-  galBgPoints.rotation.z = wallTime * (0.01 + mid * 0.006);
+  galBgAngle += rawDt * (0.01 + (isMusicActuallyPlaying ? mid * 0.006 : 0));
+  galBgPoints.rotation.z = galBgAngle;
 
   const warpStrength = flyVelocity * (1 - galaxyCamU);
   warpMat.opacity = clamp(warpStrength * 0.80 * (0.72 + bass * 0.55), 0, 0.92);
@@ -2832,7 +2850,10 @@ function render(now) {
     const treeWindow = Math.max(2.6, c.ribbonStart - c.treeStart);
     const treeDur = treeWindow * 0.62;
     const treeStagger = treeWindow * 0.46;
-    const shimmerWaveH = t > c.topperStart - 0.5 ? 1.25 - (((t - (c.topperStart - 0.5)) * (0.24 + mid * 0.16)) % 1.55) : -2;
+    if (t > c.topperStart - 0.5) {
+      shimmerWavePhase = (shimmerWavePhase + rawDt * (0.24 + (isMusicActuallyPlaying ? mid * 0.14 : 0))) % 1.55;
+    }
+    const shimmerWaveH = t > c.topperStart - 0.5 ? 1.25 - shimmerWavePhase : -2;
 
     for (let i = 0; i < TREE_COUNT; i++) {
       // 阶段 A：单星球星环 -> 地表 -> 内核依次剥离，沿 3D 三次贝塞尔曲线切线甩出并铺展为 3D 三旋臂银河
