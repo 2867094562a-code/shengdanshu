@@ -78,6 +78,21 @@ body {
   cursor: grabbing;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  body.immersive-intro,
+  body.immersive-intro #scene,
+  body.immersive-intro #scene:active {
+    cursor: none !important;
+  }
+  body.immersive-intro .controls,
+  body.immersive-intro .controls *,
+  body.immersive-intro .bgm-hint,
+  body.immersive-intro .sheet-backdrop.open,
+  body.immersive-intro .sheet-backdrop.open * {
+    cursor: pointer !important;
+  }
+}
+
 /* ==================== Apple Liquid Glass 液态玻璃质感 ==================== */
 .liquid-glass {
   position: relative;

@@ -669,13 +669,111 @@ const compositeMat = new THREE.ShaderMaterial({
 const postQuad = new THREE.Mesh(postQuadGeo, compositeMat);
 postScene.add(postQuad);
 
-// ==================== 弹簧相机与全端触控交互 ====================
+// ==================== 弹簧相机、全端触控、PC 沉浸式视差、手机陀螺仪与马达震动 ====================
 const yawSpring = new Spring(0, 96, 18, 1);
 const pitchSpring = new Spring(0.11, 125, 20, 1);
 const zoomSpring = new Spring(1, 135, 21, 1);
 const topperMorphSpring = new Spring(config.topper === 'star' ? 1 : 0, 86, 16, 1);
 const bloomSpring = new Spring(config.bloom / 100, 160, 24, 1);
 const gesturePulseSpring = new Spring(0, 120, 15, 1);
+const parallaxXSpring = new Spring(0, 68, 16, 1);
+const parallaxYSpring = new Spring(0, 68, 16, 1);
+
+const isDesktopFinePointer = Boolean(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+let immersiveIntroActive = false;
+
+function setImmersiveIntro(active) {
+  const next = Boolean(active && isDesktopFinePointer);
+  if (immersiveIntroActive === next) return;
+  immersiveIntroActive = next;
+  document.body.classList.toggle('immersive-intro', next);
+}
+
+// PC 端鼠标移动微视差（无任何额外界面提示）
+window.addEventListener(
+  'pointermove',
+  (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const nx = clamp((e.clientX / Math.max(1, width)) * 2 - 1, -1, 1);
+    const ny = clamp((e.clientY / Math.max(1, height)) * 2 - 1, -1, 1);
+    parallaxXSpring.set(nx);
+    parallaxYSpring.set(-ny);
+  },
+  { passive: true }
+);
+
+window.addEventListener('mouseleave', () => {
+  if (!isDesktopFinePointer) return;
+  parallaxXSpring.set(0);
+  parallaxYSpring.set(0);
+});
+
+// 手机端陀螺仪微视差（自动以当前握持姿态为零点并缓慢自适应归中，无额外提示）
+let gyroListening = false;
+let gyroBaseBeta = null;
+let gyroBaseGamma = null;
+
+function handleDeviceOrientation(e) {
+  if (e.gamma === null || e.beta === null) return;
+  if (gyroBaseGamma === null || gyroBaseBeta === null) {
+    gyroBaseGamma = e.gamma;
+    gyroBaseBeta = e.beta;
+  }
+  gyroBaseGamma = lerp(gyroBaseGamma, e.gamma, 0.008);
+  gyroBaseBeta = lerp(gyroBaseBeta, e.beta, 0.008);
+  const nx = clamp((e.gamma - gyroBaseGamma) / 26, -1, 1);
+  const ny = clamp((e.beta - gyroBaseBeta) / 24, -1, 1);
+  parallaxXSpring.set(nx);
+  parallaxYSpring.set(-ny);
+}
+
+function initMobileGyroscope() {
+  if (isDesktopFinePointer || typeof window.DeviceOrientationEvent === 'undefined') return;
+  const bindGyro = () => {
+    if (gyroListening) return;
+    gyroListening = true;
+    window.addEventListener('deviceorientation', handleDeviceOrientation, { passive: true });
+  };
+  if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+    const unlockGyro = () => {
+      window.removeEventListener('pointerdown', unlockGyro, true);
+      window.DeviceOrientationEvent.requestPermission()
+        .then((res) => {
+          if (res === 'granted') bindGyro();
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('pointerdown', unlockGyro, { capture: true, passive: true });
+  } else {
+    bindGyro();
+  }
+}
+initMobileGyroscope();
+
+// 马达震动引擎：飞行时合理微震；成树后仅在有音乐播放时随节拍震动，无音乐不震
+const supportsVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+let lastFlightHapticTime = -1;
+let shatterHapticFired = false;
+let lastBeatHapticTime = -1;
+let prevBassForHaptic = 0;
+
+function triggerHaptic(pattern) {
+  if (!supportsVibrate || document.hidden) return;
+  try {
+    navigator.vibrate(pattern);
+  } catch (_) {}
+}
+
+function stopHaptic() {
+  if (!supportsVibrate) return;
+  try {
+    navigator.vibrate(0);
+  } catch (_) {}
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopHaptic();
+});
 
 const activePointers = new Map();
 let prevPinchDist = null;
@@ -683,6 +781,7 @@ let lastPointerX = 0;
 let lastPointerY = 0;
 
 canvas.addEventListener('pointerdown', (e) => {
+  if (immersiveIntroActive && e.pointerType === 'mouse') return;
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   canvas.setPointerCapture(e.pointerId);
   if (activePointers.size === 1) {
@@ -2010,6 +2109,7 @@ function toggleMusic() {
     loadTrack(config.track, true, 900, false);
   } else {
     musicEnabled = false;
+    stopHaptic();
     updateMusicButtonUI();
     fadeAudioVolume(0, 420, () => {
       if (!musicEnabled) bgmAudio.pause();
@@ -2423,6 +2523,11 @@ function resetAnimation() {
   timelineTime = 0;
   lastCodeHtml = '';
   greetingState = -1;
+  lastFlightHapticTime = -1;
+  shatterHapticFired = false;
+  lastBeatHapticTime = -1;
+  prevBassForHaptic = 0;
+  setImmersiveIntro(true);
   buildGreetingDOM();
 }
 
@@ -2522,14 +2627,26 @@ function render(now) {
   const midCamY = lerp(heroCamY, galCamY, galaxyCamU);
   const midCamZ = lerp(heroCamZ, galCamZ, galaxyCamU);
 
+  // PC 端成树时自动释放沉浸式鼠标；开场穿越、主星球与银河阶段保持沉浸式隐藏指针
+  setImmersiveIntro(t < c.ribbonStart - 0.6);
+
+  // 叠加 PC 端鼠标 / 手机端陀螺仪平滑微视差（拖拽时自动衰减保持操控跟手）
+  const px = parallaxXSpring.step(rawDt);
+  const py = parallaxYSpring.step(rawDt);
+  const dragDamp = activePointers.size > 0 ? 0.25 : 1.0;
+  const parallaxPosX = px * lerp(28, 20, treeCamU) * dragDamp;
+  const parallaxPosY = py * lerp(18, 13, treeCamU) * dragDamp;
+  const parallaxLookX = px * lerp(10, 5, treeCamU) * dragDamp;
+  const parallaxLookY = py * lerp(6, 4, treeCamU) * dragDamp;
+
   finalCamPos.set(
-    lerp(midCamX, treeCamX, treeCamU),
-    lerp(midCamY, treeCamY, treeCamU),
+    lerp(midCamX, treeCamX, treeCamU) + parallaxPosX,
+    lerp(midCamY, treeCamY, treeCamU) + parallaxPosY,
     lerp(midCamZ, treeCamZ, treeCamU)
   );
   finalLookPos.set(
-    lerp(lerp(camLookVec.x, 0, galaxyCamU), 0, treeCamU),
-    lerp(lerp(camLookVec.y, 4, galaxyCamU), 6, treeCamU),
+    lerp(lerp(camLookVec.x, 0, galaxyCamU), 0, treeCamU) + parallaxLookX,
+    lerp(lerp(camLookVec.y, 4, galaxyCamU), 6, treeCamU) + parallaxLookY,
     lerp(lerp(camLookVec.z, 0, galaxyCamU), 0, treeCamU)
   );
 
@@ -2545,6 +2662,33 @@ function render(now) {
   camera.lookAt(finalLookPos);
   // 广角穿行时的电影级机翼侧倾（bank roll）
   camera.rotation.z += Math.sin(flightU * Math.PI * 2.5) * 0.15 * flyVelocity * (1 - galaxyCamU);
+
+  // 马达震动反馈：飞行阶段按速度合理脉冲震动；主星球碎裂轻震；成树后仅在音乐实际播放时随低频节拍震动
+  if (t > 0.25 && t < c.arrive - 0.15) {
+    if (flyVelocity > 0.26) {
+      const flightInterval = lerp(0.24, 0.11, flyVelocity);
+      if (wallTime - lastFlightHapticTime >= flightInterval) {
+        const dur = Math.round(lerp(8, 18, flyVelocity));
+        triggerHaptic(dur);
+        lastFlightHapticTime = wallTime;
+      }
+    }
+  } else if (t >= c.shatter && !shatterHapticFired && t < c.shatter + 0.5) {
+    shatterHapticFired = true;
+    triggerHaptic([16, 36, 12]);
+  } else if (t >= c.treeStart) {
+    const isMusicActuallyPlaying = musicEnabled && !bgmAudio.paused && bgmAudio.volume > 0.03;
+    if (isMusicActuallyPlaying) {
+      const minBeatGap = Math.max(0.22, (60 / trackMeta.bpm) * 0.48);
+      const bassRise = bass - prevBassForHaptic;
+      if (wallTime - lastBeatHapticTime >= minBeatGap && ((bassRise > 0.032 && bass > 0.36) || (bass > 0.62 && beatPulse > 0.56))) {
+        const dur = Math.round(clamp(lerp(9, 22, (bass - 0.32) / 0.55), 8, 24));
+        triggerHaptic(dur);
+        lastBeatHapticTime = wallTime;
+      }
+    }
+  }
+  prevBassForHaptic = bass;
 
   // ---- 2. 银河背景与超广角星际跃迁光痕 ----
   galBgMat.uniforms.uTime.value = wallTime;
@@ -3057,6 +3201,7 @@ btnApply.addEventListener('click', () => {
 });
 
 // ==================== 初始化 ====================
+setImmersiveIntro(true);
 applyThemeToPage(config.theme);
 loadTrack(config.track, false);
 topperMorphSpring.set(config.topper === 'star' ? 1 : 0, true);
