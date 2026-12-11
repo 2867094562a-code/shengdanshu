@@ -676,11 +676,12 @@ const zoomSpring = new Spring(1, 135, 21, 1);
 const topperMorphSpring = new Spring(config.topper === 'star' ? 1 : 0, 86, 16, 1);
 const bloomSpring = new Spring(config.bloom / 100, 160, 24, 1);
 const gesturePulseSpring = new Spring(0, 120, 15, 1);
-const parallaxXSpring = new Spring(0, 68, 16, 1);
-const parallaxYSpring = new Spring(0, 68, 16, 1);
+const parallaxXSpring = new Spring(0, 92, 18, 1);
+const parallaxYSpring = new Spring(0, 92, 18, 1);
 
 const isDesktopFinePointer = Boolean(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
 let immersiveIntroActive = false;
+let isUsingGyro = false;
 
 function setImmersiveIntro(active) {
   const next = Boolean(active && isDesktopFinePointer);
@@ -694,6 +695,7 @@ window.addEventListener(
   'pointermove',
   (e) => {
     if (e.pointerType !== 'mouse') return;
+    isUsingGyro = false;
     const nx = clamp((e.clientX / Math.max(1, width)) * 2 - 1, -1, 1);
     const ny = clamp((e.clientY / Math.max(1, height)) * 2 - 1, -1, 1);
     parallaxXSpring.set(nx);
@@ -708,21 +710,48 @@ window.addEventListener('mouseleave', () => {
   parallaxYSpring.set(0);
 });
 
-// 手机端陀螺仪微视差（自动以当前握持姿态为零点并缓慢自适应归中，无额外提示）
+// 手机端增强陀螺仪视差（支持横竖屏方向，自动锁定当前握持姿态为零点，保持可控且清晰的空间位移）
 let gyroListening = false;
-let gyroBaseBeta = null;
-let gyroBaseGamma = null;
+let gyroBaseX = null;
+let gyroBaseY = null;
 
 function handleDeviceOrientation(e) {
   if (e.gamma === null || e.beta === null) return;
-  if (gyroBaseGamma === null || gyroBaseBeta === null) {
-    gyroBaseGamma = e.gamma;
-    gyroBaseBeta = e.beta;
+  isUsingGyro = true;
+
+  const orientAngle =
+    window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number'
+      ? window.screen.orientation.angle
+      : typeof window.orientation === 'number'
+      ? window.orientation
+      : 0;
+
+  let rawX = e.gamma;
+  let rawY = e.beta;
+  if (orientAngle === 90) {
+    rawX = e.beta;
+    rawY = -e.gamma;
+  } else if (orientAngle === -90 || orientAngle === 270) {
+    rawX = -e.beta;
+    rawY = e.gamma;
+  } else if (orientAngle === 180) {
+    rawX = -e.gamma;
+    rawY = -e.beta;
   }
-  gyroBaseGamma = lerp(gyroBaseGamma, e.gamma, 0.008);
-  gyroBaseBeta = lerp(gyroBaseBeta, e.beta, 0.008);
-  const nx = clamp((e.gamma - gyroBaseGamma) / 26, -1, 1);
-  const ny = clamp((e.beta - gyroBaseBeta) / 24, -1, 1);
+
+  if (gyroBaseX === null || gyroBaseY === null) {
+    gyroBaseX = rawX;
+    gyroBaseY = rawY;
+  }
+
+  const diffX = rawX - gyroBaseX;
+  const diffY = rawY - gyroBaseY;
+  // 仅在微幅静止范围内极慢校准零点，倾斜观看时不自动回弹归中
+  if (Math.abs(diffX) < 6) gyroBaseX = lerp(gyroBaseX, rawX, 0.0012);
+  if (Math.abs(diffY) < 6) gyroBaseY = lerp(gyroBaseY, rawY, 0.0012);
+
+  const nx = clamp(diffX / 16, -1, 1);
+  const ny = clamp(diffY / 15, -1, 1);
   parallaxXSpring.set(nx);
   parallaxYSpring.set(-ny);
 }
@@ -736,29 +765,53 @@ function initMobileGyroscope() {
   };
   if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
     const unlockGyro = () => {
+      window.removeEventListener('touchstart', unlockGyro, true);
       window.removeEventListener('pointerdown', unlockGyro, true);
+      window.removeEventListener('click', unlockGyro, true);
       window.DeviceOrientationEvent.requestPermission()
         .then((res) => {
           if (res === 'granted') bindGyro();
         })
         .catch(() => {});
     };
+    window.addEventListener('touchstart', unlockGyro, { capture: true, passive: true });
     window.addEventListener('pointerdown', unlockGyro, { capture: true, passive: true });
+    window.addEventListener('click', unlockGyro, { capture: true, passive: true });
   } else {
     bindGyro();
   }
 }
 initMobileGyroscope();
 
-// 马达震动引擎：飞行时合理微震；成树后仅在有音乐播放时随节拍震动，无音乐不震
+// 安卓/移动端马达震动引擎：首次轻触即激活权限管线，适配真实马达起振时长；无音乐时成树期绝不震动
 const supportsVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+let hapticUnlocked = false;
 let lastFlightHapticTime = -1;
 let shatterHapticFired = false;
 let lastBeatHapticTime = -1;
 let prevBassForHaptic = 0;
+let rollingBassAvg = 0.22;
+
+function unlockHapticOnGesture() {
+  if (!supportsVibrate || hapticUnlocked) return;
+  hapticUnlocked = true;
+  try {
+    navigator.vibrate(14);
+  } catch (_) {}
+  window.removeEventListener('touchstart', unlockHapticOnGesture, true);
+  window.removeEventListener('pointerdown', unlockHapticOnGesture, true);
+  window.removeEventListener('click', unlockHapticOnGesture, true);
+}
+
+if (supportsVibrate) {
+  window.addEventListener('touchstart', unlockHapticOnGesture, { capture: true, passive: true });
+  window.addEventListener('pointerdown', unlockHapticOnGesture, { capture: true, passive: true });
+  window.addEventListener('click', unlockHapticOnGesture, { capture: true, passive: true });
+}
 
 function triggerHaptic(pattern) {
   if (!supportsVibrate || document.hidden) return;
+  if (!hapticUnlocked && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   try {
     navigator.vibrate(pattern);
   } catch (_) {}
@@ -2527,6 +2580,7 @@ function resetAnimation() {
   shatterHapticFired = false;
   lastBeatHapticTime = -1;
   prevBassForHaptic = 0;
+  rollingBassAvg = 0.22;
   setImmersiveIntro(true);
   buildGreetingDOM();
 }
@@ -2630,14 +2684,18 @@ function render(now) {
   // PC 端成树时自动释放沉浸式鼠标；开场穿越、主星球与银河阶段保持沉浸式隐藏指针
   setImmersiveIntro(t < c.ribbonStart - 0.6);
 
-  // 叠加 PC 端鼠标 / 手机端陀螺仪平滑微视差（拖拽时自动衰减保持操控跟手）
+  // 叠加 PC 端鼠标 / 手机端增强陀螺仪视差（手机端可左右、上下平滑移动一小段距离且不越界；拖拽时自动衰减保持跟手）
   const px = parallaxXSpring.step(rawDt);
   const py = parallaxYSpring.step(rawDt);
   const dragDamp = activePointers.size > 0 ? 0.25 : 1.0;
-  const parallaxPosX = px * lerp(28, 20, treeCamU) * dragDamp;
-  const parallaxPosY = py * lerp(18, 13, treeCamU) * dragDamp;
-  const parallaxLookX = px * lerp(10, 5, treeCamU) * dragDamp;
-  const parallaxLookY = py * lerp(6, 4, treeCamU) * dragDamp;
+  const ampX = isUsingGyro ? lerp(74, 58, treeCamU) : lerp(32, 22, treeCamU);
+  const ampY = isUsingGyro ? lerp(52, 40, treeCamU) : lerp(20, 14, treeCamU);
+  const lookAmpX = isUsingGyro ? lerp(18, 12, treeCamU) : lerp(10, 5, treeCamU);
+  const lookAmpY = isUsingGyro ? lerp(12, 8, treeCamU) : lerp(6, 4, treeCamU);
+  const parallaxPosX = px * ampX * dragDamp;
+  const parallaxPosY = py * ampY * dragDamp;
+  const parallaxLookX = px * lookAmpX * dragDamp;
+  const parallaxLookY = py * lookAmpY * dragDamp;
 
   finalCamPos.set(
     lerp(midCamX, treeCamX, treeCamU) + parallaxPosX,
@@ -2663,26 +2721,31 @@ function render(now) {
   // 广角穿行时的电影级机翼侧倾（bank roll）
   camera.rotation.z += Math.sin(flightU * Math.PI * 2.5) * 0.15 * flyVelocity * (1 - galaxyCamU);
 
-  // 马达震动反馈：飞行阶段按速度合理脉冲震动；主星球碎裂轻震；成树后仅在音乐实际播放时随低频节拍震动
+  // 马达震动反馈（针对安卓马达起振时长优化）：飞行阶段脉冲震动；主星球碎裂双段震动；成树后仅在音乐实际播放时随节拍震动，无音乐不震
+  rollingBassAvg = lerp(rollingBassAvg, bass, 0.04);
   if (t > 0.25 && t < c.arrive - 0.15) {
-    if (flyVelocity > 0.26) {
-      const flightInterval = lerp(0.24, 0.11, flyVelocity);
+    if (flyVelocity > 0.22) {
+      const flightInterval = lerp(0.30, 0.18, flyVelocity);
       if (wallTime - lastFlightHapticTime >= flightInterval) {
-        const dur = Math.round(lerp(8, 18, flyVelocity));
+        const dur = Math.round(lerp(22, 42, flyVelocity));
         triggerHaptic(dur);
         lastFlightHapticTime = wallTime;
       }
     }
   } else if (t >= c.shatter && !shatterHapticFired && t < c.shatter + 0.5) {
     shatterHapticFired = true;
-    triggerHaptic([16, 36, 12]);
+    triggerHaptic([36, 48, 28]);
   } else if (t >= c.treeStart) {
-    const isMusicActuallyPlaying = musicEnabled && !bgmAudio.paused && bgmAudio.volume > 0.03;
+    const isMusicActuallyPlaying = musicEnabled && !bgmAudio.paused;
     if (isMusicActuallyPlaying) {
-      const minBeatGap = Math.max(0.22, (60 / trackMeta.bpm) * 0.48);
+      const beatPeriod = 60 / trackMeta.bpm;
+      const minBeatGap = Math.max(0.28, beatPeriod * 0.55);
       const bassRise = bass - prevBassForHaptic;
-      if (wallTime - lastBeatHapticTime >= minBeatGap && ((bassRise > 0.032 && bass > 0.36) || (bass > 0.62 && beatPulse > 0.56))) {
-        const dur = Math.round(clamp(lerp(9, 22, (bass - 0.32) / 0.55), 8, 24));
+      const bassHit = (bass > Math.max(0.16, rollingBassAvg * 1.16) && bassRise > 0.018) || bass > 0.42;
+      const bpmFallbackHit = wallTime - lastBeatHapticTime >= beatPeriod * 0.98;
+      if (wallTime - lastBeatHapticTime >= minBeatGap && (bassHit || bpmFallbackHit)) {
+        const intensity = clamp(Math.max(bass, beatPulse), 0.2, 1.0);
+        const dur = Math.round(lerp(24, 46, intensity));
         triggerHaptic(dur);
         lastBeatHapticTime = wallTime;
       }
