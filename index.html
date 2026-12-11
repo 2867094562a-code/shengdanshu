@@ -90,15 +90,46 @@
         </button>
       </div>
 
-      <!-- 主题选择 -->
+      <!-- 主题与自定义调色盘 -->
       <div class="setting-group">
         <span class="group-label">光效与星球主题</span>
         <div id="theme-segment" class="segmented-control">
           <div id="theme-thumb" class="segment-thumb"></div>
-          <button type="button" class="segment-btn" data-theme="rose">浪漫粉金</button>
+          <button type="button" class="segment-btn" data-theme="rose">粉金</button>
           <button type="button" class="segment-btn" data-theme="classic">红绿金</button>
-          <button type="button" class="segment-btn" data-theme="frost">极光冰蓝</button>
-          <button type="button" class="segment-btn" data-theme="gold">鎏金黑曜</button>
+          <button type="button" class="segment-btn" data-theme="frost">冰蓝</button>
+          <button type="button" class="segment-btn" data-theme="gold">鎏金</button>
+          <button type="button" class="segment-btn" data-theme="custom">自定义</button>
+        </div>
+
+        <div id="palette-row" class="palette-row" aria-label="自定义调色盘">
+          <label class="swatch-card" for="color-primary">
+            <span class="swatch-well" id="well-primary">
+              <input id="color-primary" type="color" value="#ff8ec9" />
+            </span>
+            <span class="swatch-meta">
+              <span class="swatch-name">主光色</span>
+              <span class="swatch-hex" id="hex-primary">#FF8EC9</span>
+            </span>
+          </label>
+          <label class="swatch-card" for="color-secondary">
+            <span class="swatch-well" id="well-secondary">
+              <input id="color-secondary" type="color" value="#b52878" />
+            </span>
+            <span class="swatch-meta">
+              <span class="swatch-name">深层辅色</span>
+              <span class="swatch-hex" id="hex-secondary">#B52878</span>
+            </span>
+          </label>
+          <label class="swatch-card" for="color-highlight">
+            <span class="swatch-well" id="well-highlight">
+              <input id="color-highlight" type="color" value="#ffd49b" />
+            </span>
+            <span class="swatch-meta">
+              <span class="swatch-name">星光点缀</span>
+              <span class="swatch-hex" id="hex-highlight">#FFD49B</span>
+            </span>
+          </label>
         </div>
       </div>
 
@@ -122,15 +153,23 @@
         <input id="input-bloom" class="ios-slider" type="range" min="0" max="100" step="1" value="32" />
       </div>
 
-      <!-- 树顶造型 + 左侧代码开关 -->
+      <!-- 树顶造型 -->
+      <div class="setting-group">
+        <span class="group-label">树顶造型</span>
+        <div id="topper-segment" class="segmented-control">
+          <div id="topper-thumb" class="segment-thumb"></div>
+          <button type="button" class="segment-btn" data-topper="heart">3D 爱心</button>
+          <button type="button" class="segment-btn" data-topper="star">五角星</button>
+        </div>
+      </div>
+
+      <!-- 开关行：打开即播 BGM + 左侧代码 -->
       <div class="setting-row">
-        <div class="setting-group half">
-          <span class="group-label">树顶造型</span>
-          <div id="topper-segment" class="segmented-control">
-            <div id="topper-thumb" class="segment-thumb"></div>
-            <button type="button" class="segment-btn" data-topper="heart">3D 爱心</button>
-            <button type="button" class="segment-btn" data-topper="star">五角星</button>
-          </div>
+        <div class="setting-group half toggle-group">
+          <span class="group-label">打开即播 BGM（渐入）</span>
+          <button id="toggle-autoplay" class="ios-switch on" type="button" role="switch" aria-checked="true">
+            <span class="ios-switch-knob"></span>
+          </button>
         </div>
         <div class="setting-group half toggle-group">
           <span class="group-label">左侧代码</span>
