@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merry Christmas · noel.js</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-theme="rose">
+  <!-- Apple Liquid Glass 光学折射 SVG 滤镜定义 -->
+  <svg class="svg-filters" aria-hidden="true" width="0" height="0">
+    <defs>
+      <filter id="liquid-glass-refract" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="2" seed="7" result="noise" />
+        <feGaussianBlur in="noise" stdDeviation="2.2" result="softNoise" />
+        <feDisplacementMap in="SourceGraphic" in2="softNoise" scale="14" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
+
+  <canvas id="scene"></canvas>
+
+  <!-- 左侧代码打字区 -->
+  <aside id="code-panel" aria-label="noel.js">
+    <div class="code-header">noel.js</div>
+    <pre id="code-lines" class="code-body"></pre>
+  </aside>
+
+  <!-- 右侧圣诞祝福区 -->
+  <section id="greeting-panel" aria-label="Christmas Greeting">
+    <h1 id="greeting-title" class="greeting-title">Merry Christmas</h1>
+    <p id="greeting-to" class="greeting-to">TO: 亲爱的你</p>
+    <div id="greeting-body" class="greeting-body"></div>
+  </section>
+
+  <!-- 左下角：摄像头手势识别液态玻璃小窗（开启摄像头后显示） -->
+  <div id="camera-pip" class="camera-pip liquid-glass" aria-hidden="true">
+    <div class="camera-stage">
+      <video id="cam-video" playsinline muted autoplay></video>
+      <canvas id="cam-overlay"></canvas>
+    </div>
+    <div class="camera-footer">
+      <span id="gesture-dot" class="gesture-dot"></span>
+      <span id="gesture-status" class="gesture-status">比心变爱心 · 伸掌变五星</span>
+    </div>
+  </div>
+
+  <!-- 右下角 Apple Liquid Glass 液态玻璃悬浮控制胶囊 -->
+  <div id="controls" class="controls liquid-glass">
+    <button id="btn-replay" class="glass-btn" type="button" title="重播动画">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      <span>重播</span>
+    </button>
+    <span class="glass-sep"></span>
+    <button id="btn-camera" class="glass-btn" type="button" title="摄像头手势控制：比心变爱心，张开手掌变五角星">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      <span id="camera-label">手势</span>
+    </button>
+    <span class="glass-sep"></span>
+    <button id="btn-music" class="glass-btn" type="button" title="播放/暂停圣诞背景音乐">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      <span id="music-label">音乐</span>
+    </button>
+    <span class="glass-sep"></span>
+    <button id="btn-settings" class="glass-btn glass-btn-accent" type="button" title="主题、辉光与文案设置">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>设置</span>
+    </button>
+  </div>
+
+  <!-- iOS 液态玻璃设置面板 -->
+  <div id="settings-backdrop" class="sheet-backdrop" aria-hidden="true">
+    <div id="settings-sheet" class="settings-sheet liquid-glass" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="sheet-header">
+        <div>
+          <h2 id="sheet-title">圣诞树定制</h2>
+          <p class="sheet-sub">调节主题、背景音乐、辉光强度与专属祝福文案</p>
+        </div>
+        <button id="btn-close-sheet" class="icon-close" type="button" aria-label="关闭">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- 主题选择 -->
+      <div class="setting-group">
+        <span class="group-label">光效主题</span>
+        <div id="theme-segment" class="segmented-control">
+          <div id="theme-thumb" class="segment-thumb"></div>
+          <button type="button" class="segment-btn" data-theme="rose">浪漫粉金</button>
+          <button type="button" class="segment-btn" data-theme="classic">红绿金</button>
+          <button type="button" class="segment-btn" data-theme="frost">极光冰蓝</button>
+          <button type="button" class="segment-btn" data-theme="gold">鎏金黑曜</button>
+        </div>
+      </div>
+
+      <!-- 圣诞背景音乐选择 -->
+      <div class="setting-group">
+        <span class="group-label">背景音乐</span>
+        <div id="music-segment" class="segmented-control">
+          <div id="music-thumb" class="segment-thumb"></div>
+          <button type="button" class="segment-btn" data-track="star">圣诞星</button>
+          <button type="button" class="segment-btn" data-track="last">Last Christmas</button>
+          <button type="button" class="segment-btn" data-track="all">All I Want</button>
+        </div>
+      </div>
+
+      <!-- 辉光值调节滑块 -->
+      <div class="setting-group">
+        <div class="slider-header">
+          <span class="group-label">辉光强度</span>
+          <span id="bloom-value" class="slider-val">32%</span>
+        </div>
+        <input id="input-bloom" class="ios-slider" type="range" min="0" max="100" step="1" value="32" />
+      </div>
+
+      <!-- 树顶造型 + 左侧代码开关 -->
+      <div class="setting-row">
+        <div class="setting-group half">
+          <span class="group-label">树顶造型</span>
+          <div id="topper-segment" class="segmented-control">
+            <div id="topper-thumb" class="segment-thumb"></div>
+            <button type="button" class="segment-btn" data-topper="heart">3D 爱心</button>
+            <button type="button" class="segment-btn" data-topper="star">五角星</button>
+          </div>
+        </div>
+        <div class="setting-group half toggle-group">
+          <span class="group-label">左侧代码</span>
+          <button id="toggle-code" class="ios-switch on" type="button" role="switch" aria-checked="true">
+            <span class="ios-switch-knob"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 文案输入 -->
+      <div class="setting-group">
+        <label class="field">
+          <span>主标题</span>
+          <input id="input-title" type="text" maxlength="40" placeholder="Merry Christmas" />
+        </label>
+        <label class="field">
+          <span>收件人</span>
+          <input id="input-to" type="text" maxlength="32" placeholder="TO: 亲爱的你" />
+        </label>
+        <label class="field">
+          <span>祝福正文（每行一句）</span>
+          <textarea id="input-body" rows="5" placeholder="输入你想对 TA 说的话..."></textarea>
+        </label>
+      </div>
+
+      <!-- 底部操作按钮 -->
+      <div class="sheet-actions">
+        <button id="btn-copy-link" class="action-btn action-glass" type="button">复制专属链接</button>
+        <button id="btn-apply" class="action-btn action-primary" type="button">保存并重播</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS 动态岛风格轻提示 Toast -->
+  <div id="toast" class="ios-toast liquid-glass" role="status" aria-live="polite"></div>
+
+  <!-- 本地圣诞背景音乐播放器 -->
+  <audio id="bgm-audio" preload="auto" loop></audio>
+
+  <script src="app.js"></script>
+</body>
+</html>

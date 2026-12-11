@@ -1,0 +1,764 @@
+:root {
+  --accent: #ff85c0;
+  --accent-strong: #ff4d9e;
+  --accent-glow: rgba(255, 130, 194, 0.42);
+  --text-main: #fff3f8;
+  --text-sub: rgba(255, 228, 240, 0.88);
+  --glass-border-top: rgba(255, 255, 255, 0.38);
+  --glass-border-bottom: rgba(255, 255, 255, 0.1);
+  --spring-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --ios-bounce: cubic-bezier(0.34, 1.38, 0.64, 1);
+}
+
+body[data-theme="classic"] {
+  --accent: #ffd36b;
+  --accent-strong: #e83b4e;
+  --accent-glow: rgba(255, 198, 86, 0.42);
+  --text-main: #fff7e6;
+  --text-sub: rgba(255, 238, 206, 0.9);
+}
+
+body[data-theme="frost"] {
+  --accent: #8be4ff;
+  --accent-strong: #4ba8ff;
+  --accent-glow: rgba(120, 215, 255, 0.45);
+  --text-main: #f0faff;
+  --text-sub: rgba(220, 242, 255, 0.9);
+}
+
+body[data-theme="gold"] {
+  --accent: #ffe08a;
+  --accent-strong: #f0a830;
+  --accent-glow: rgba(255, 210, 110, 0.45);
+  --text-main: #fff9eb;
+  --text-sub: rgba(255, 240, 205, 0.9);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.svg-filters {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #020103;
+  color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  cursor: grab;
+}
+
+#scene:active {
+  cursor: grabbing;
+}
+
+/* ==================== Apple Liquid Glass 液态玻璃质感 ==================== */
+.liquid-glass {
+  position: relative;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.055) 48%,
+    rgba(255, 255, 255, 0.09) 100%
+  );
+  backdrop-filter: blur(26px) saturate(200%) brightness(1.08);
+  -webkit-backdrop-filter: blur(26px) saturate(200%) brightness(1.08);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1.5px 1px var(--glass-border-top),
+    inset 0 -1px 1px var(--glass-border-bottom),
+    inset 1px 0 1px rgba(255, 255, 255, 0.18),
+    inset -1px 0 1px rgba(255, 255, 255, 0.08),
+    0 20px 54px rgba(0, 0, 0, 0.52),
+    0 0 28px color-mix(in srgb, var(--accent) 12%, transparent);
+  overflow: hidden;
+}
+
+.liquid-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    240px circle at var(--mx, 28%) var(--my, 18%),
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.06) 42%,
+    transparent 74%
+  );
+  opacity: 0.9;
+}
+
+.liquid-glass::after {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.65) 50%, transparent 100%);
+  opacity: 0.7;
+}
+
+/* ==================== 左侧代码打字区 ==================== */
+#code-panel {
+  position: fixed;
+  left: clamp(22px, 3.8vw, 68px);
+  top: 50%;
+  transform: translateY(-54%) translateX(-10px);
+  width: min(330px, 30vw);
+  pointer-events: none;
+  z-index: 10;
+  font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+  opacity: 0;
+  filter: blur(6px);
+  transition:
+    opacity 1.15s var(--spring-ease),
+    transform 1.15s var(--spring-ease),
+    filter 1.15s var(--spring-ease);
+}
+
+#code-panel.visible {
+  opacity: 1;
+  transform: translateY(-54%) translateX(0);
+  filter: blur(0);
+}
+
+#code-panel.user-hidden {
+  opacity: 0 !important;
+  transform: translateY(-54%) translateX(-16px) !important;
+  filter: blur(8px) !important;
+}
+
+.code-header {
+  font-size: clamp(12px, 1.05vw, 15px);
+  letter-spacing: 0.04em;
+  color: rgba(255, 240, 248, 0.8);
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.code-body {
+  font-size: clamp(11px, 0.95vw, 14px);
+  line-height: 1.88;
+  white-space: pre;
+  color: rgba(246, 240, 244, 0.88);
+  text-shadow: 0 0 12px var(--accent-glow);
+}
+
+.code-line {
+  display: flex;
+  align-items: baseline;
+  min-height: 1.88em;
+}
+
+.line-num {
+  display: inline-block;
+  width: 24px;
+  margin-right: 10px;
+  text-align: right;
+  color: rgba(255, 255, 255, 0.28);
+  font-size: 0.85em;
+  flex-shrink: 0;
+}
+
+.tok-comment { color: rgba(210, 200, 212, 0.52); }
+.tok-kw { color: var(--accent); }
+.tok-fn { color: var(--text-main); }
+.tok-str { color: color-mix(in srgb, var(--accent) 65%, #ffffff); }
+
+.code-cursor {
+  display: inline-block;
+  width: 1.5px;
+  height: 1.05em;
+  background: var(--text-main);
+  margin-left: 2px;
+  vertical-align: -0.14em;
+  box-shadow: 0 0 10px var(--accent);
+  animation: blink 0.95s steps(1) infinite;
+}
+
+@keyframes blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+/* ==================== 右侧圣诞祝福区（更丝滑的非线性入场） ==================== */
+#greeting-panel {
+  position: fixed;
+  right: clamp(24px, 4.8vw, 84px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(390px, 33vw);
+  pointer-events: none;
+  z-index: 10;
+  text-align: left;
+}
+
+.greeting-title {
+  font-family: "Snell Roundhand", "Apple Chancery", "Brush Script MT", cursive;
+  font-weight: 400;
+  font-size: clamp(36px, 4.2vw, 64px);
+  line-height: 1.18;
+  color: var(--text-main);
+  text-shadow:
+    0 0 16px var(--accent-glow),
+    0 0 36px color-mix(in srgb, var(--accent-strong) 36%, transparent);
+  white-space: nowrap;
+  margin-bottom: 18px;
+  opacity: 0;
+  filter: blur(10px);
+  transform: translateY(14px) scale(0.97);
+  clip-path: inset(0 100% 0 0);
+  transition:
+    clip-path 2.2s var(--spring-ease),
+    opacity 1.3s var(--spring-ease),
+    filter 1.45s var(--spring-ease),
+    transform 1.45s var(--spring-ease);
+}
+
+.greeting-title.reveal {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0) scale(1);
+  clip-path: inset(0 0% 0 0);
+}
+
+.greeting-to {
+  font-family: "Xingkai SC", "STXingkai", "Kaiti SC", "STKaiti", serif;
+  font-size: clamp(21px, 1.95vw, 30px);
+  letter-spacing: 0.06em;
+  color: var(--text-main);
+  text-shadow: 0 0 12px var(--accent-glow);
+  margin-bottom: 16px;
+  opacity: 0;
+  filter: blur(8px);
+  transform: translateY(16px);
+  transition:
+    opacity 1.3s var(--spring-ease),
+    filter 1.3s var(--spring-ease),
+    transform 1.4s var(--spring-ease);
+}
+
+.greeting-to.reveal {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0);
+}
+
+.greeting-body {
+  font-family: "Xingkai SC", "STXingkai", "Kaiti SC", "STKaiti", serif;
+  font-size: clamp(16px, 1.48vw, 23px);
+  line-height: 1.96;
+  letter-spacing: 0.08em;
+  color: var(--text-sub);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.greeting-line {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translateY(15px);
+  transition:
+    opacity 1.25s var(--spring-ease),
+    filter 1.25s var(--spring-ease),
+    transform 1.35s var(--spring-ease);
+  min-height: 1.96em;
+}
+
+.greeting-line.reveal {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0);
+}
+
+/* ==================== 左下角：摄像头手势液态玻璃小窗 ==================== */
+.camera-pip {
+  position: fixed;
+  left: 22px;
+  bottom: 20px;
+  z-index: 25;
+  width: 196px;
+  padding: 8px;
+  border-radius: 20px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(18px) scale(0.9);
+  transition:
+    opacity 0.55s var(--spring-ease),
+    transform 0.65s var(--ios-bounce);
+}
+
+.camera-pip.visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+.camera-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 13px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+#cam-video,
+#cam-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+#cam-overlay {
+  pointer-events: none;
+}
+
+.camera-footer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 7px;
+  padding: 0 4px;
+}
+
+.gesture-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  flex-shrink: 0;
+}
+
+.gesture-status {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.86);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==================== 右下角液态玻璃控制胶囊 ==================== */
+.controls {
+  position: fixed;
+  right: 22px;
+  bottom: 20px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 7px;
+  border-radius: 999px;
+  opacity: 0.45;
+  transition:
+    opacity 0.4s var(--spring-ease),
+    transform 0.45s var(--ios-bounce);
+}
+
+.controls:hover,
+.controls:focus-within {
+  opacity: 1;
+  transform: translateY(-2px);
+}
+
+.glass-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.16);
+  margin: 0 2px;
+}
+
+.glass-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  padding: 7px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background 0.28s var(--spring-ease),
+    transform 0.35s var(--ios-bounce),
+    color 0.25s ease;
+}
+
+.glass-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.glass-btn:active {
+  transform: scale(0.93);
+}
+
+.glass-btn.active {
+  background: color-mix(in srgb, var(--accent) 32%, rgba(255, 255, 255, 0.14));
+  color: #ffffff;
+}
+
+.glass-btn-accent {
+  color: #ffffff;
+  background: color-mix(in srgb, var(--accent) 22%, rgba(255, 255, 255, 0.08));
+}
+
+.glass-btn-accent:hover {
+  background: color-mix(in srgb, var(--accent) 36%, rgba(255, 255, 255, 0.14));
+}
+
+/* ==================== iOS 液态玻璃设置弹窗 ==================== */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 2, 8, 0.46);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sheet-backdrop.open {
+  pointer-events: auto;
+}
+
+.settings-sheet {
+  width: min(448px, 92vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 24px 24px 22px;
+  border-radius: 28px;
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+.sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.sheet-header h2 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+}
+
+.sheet-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.icon-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.85);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.3s var(--ios-bounce), background 0.25s ease;
+}
+
+.icon-close:hover { background: rgba(255, 255, 255, 0.2); }
+.icon-close:active { transform: scale(0.9); }
+
+.setting-group { margin-bottom: 15px; }
+.setting-row { display: flex; gap: 12px; align-items: flex-end; }
+.setting-group.half { flex: 1; }
+.toggle-group { display: flex; flex-direction: column; align-items: flex-start; }
+
+.group-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.72);
+  margin-bottom: 7px;
+}
+
+/* 辉光强度 iOS 液态玻璃滑块 */
+.slider-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 7px;
+}
+
+.slider-header .group-label {
+  margin-bottom: 0;
+}
+
+.slider-val {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ios-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--accent) 0%,
+    var(--accent) var(--slider-pct, 32%),
+    rgba(255, 255, 255, 0.16) var(--slider-pct, 32%),
+    rgba(255, 255, 255, 0.16) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.ios-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4), 0 0 12px var(--accent-glow);
+  transition: transform 0.25s var(--ios-bounce);
+}
+
+.ios-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+.ios-slider::-webkit-slider-thumb:active {
+  transform: scale(0.96);
+}
+
+/* iOS 分段滑块 */
+.segmented-control {
+  position: relative;
+  display: flex;
+  padding: 3px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.segment-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.12) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 14px rgba(0, 0, 0, 0.28);
+  will-change: transform, width;
+  pointer-events: none;
+}
+
+.segment-btn {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  padding: 7px 6px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.25s ease;
+  white-space: nowrap;
+}
+
+.segment-btn.active { color: #ffffff; }
+
+/* iOS 弹性开关 */
+.ios-switch {
+  position: relative;
+  width: 50px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  transition: background 0.35s var(--spring-ease);
+}
+
+.ios-switch.on {
+  background: color-mix(in srgb, var(--accent) 68%, #ffffff 10%);
+}
+
+.ios-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+  transition: transform 0.42s var(--ios-bounce);
+}
+
+.ios-switch.on .ios-switch-knob { transform: translateX(20px); }
+
+/* 表单字段 */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 11px;
+}
+
+.field:last-child { margin-bottom: 0; }
+.field span { font-size: 12px; color: rgba(255, 255, 255, 0.72); }
+
+.field input,
+.field textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.26);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-family: inherit;
+  outline: none;
+  resize: vertical;
+  transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.field input:focus,
+.field textarea:focus {
+  border-color: var(--accent);
+  background: rgba(0, 0, 0, 0.38);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.action-btn {
+  flex: 1;
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.35s var(--ios-bounce), filter 0.25s ease, background 0.25s ease;
+}
+
+.action-btn:active { transform: scale(0.95); }
+
+.action-glass {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.action-glass:hover { background: rgba(255, 255, 255, 0.2); }
+
+.action-primary {
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 88%, #ffffff) 0%,
+    var(--accent-strong) 100%
+  );
+  color: #ffffff;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--accent-strong) 38%, transparent);
+}
+
+.action-primary:hover { filter: brightness(1.08); }
+
+/* ==================== iOS 动态岛 Toast ==================== */
+.ios-toast {
+  position: fixed;
+  top: 22px;
+  left: 50%;
+  z-index: 60;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #ffffff;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -22px) scale(0.88);
+  transition: opacity 0.38s var(--spring-ease), transform 0.52s var(--ios-bounce);
+}
+
+.ios-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+@media (max-width: 900px) {
+  #code-panel {
+    top: 18px;
+    left: 16px;
+    transform: none;
+    width: auto;
+    max-width: 54vw;
+  }
+  #code-panel.visible { transform: none; }
+  .code-header { padding-bottom: 5px; margin-bottom: 6px; }
+  .code-body { line-height: 1.5; }
+  #greeting-panel {
+    right: 16px;
+    left: 16px;
+    top: auto;
+    bottom: 72px;
+    transform: none;
+    width: auto;
+    text-align: center;
+  }
+  .greeting-title { margin-bottom: 8px; }
+  .greeting-to { margin-bottom: 6px; }
+  .camera-pip { width: 148px; left: 14px; bottom: 72px; }
+}
