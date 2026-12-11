@@ -2284,7 +2284,7 @@ function updateGreetingOverlay(t) {
 let cameraActive = false;
 let cameraStream = null;
 let handLandmarker = null;
-let handLoading = false;
+let handLoadPromise = null;
 let gestureRaf = null;
 let lastVideoTime = -1;
 let gestureStableCandidate = null;
@@ -2368,37 +2368,110 @@ function drawHandSkeleton(hands, detected) {
   }
 }
 
+async function fetchBinaryWithTimeout(url, timeoutMs = 12000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal, cache: 'force-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (buf.byteLength < 100000) throw new Error('Invalid model binary');
+    return buf;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function ensureHandLandmarker() {
   if (handLandmarker) return handLandmarker;
-  if (handLoading) return null;
-  handLoading = true;
+  if (handLoadPromise) return handLoadPromise;
+
   gestureStatusEl.textContent = '正在加载手势模型...';
-  try {
-    const visionMod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
-    const fileset = await visionMod.FilesetResolver.forVisionTasks(
-      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
-    );
-    handLandmarker = await visionMod.HandLandmarker.createFromOptions(fileset, {
-      baseOptions: {
-        modelAssetPath:
-          'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
-        delegate: 'GPU',
-      },
-      runningMode: 'VIDEO',
-      numHands: 2,
-      minHandDetectionConfidence: 0.55,
-      minHandPresenceConfidence: 0.55,
-      minTrackingConfidence: 0.5,
-    });
-    gestureStatusEl.textContent = '比心变爱心 · 伸掌变五星';
-    handLoading = false;
-    return handLandmarker;
-  } catch (_) {
-    handLoading = false;
+
+  const MODEL_REMOTE_URL =
+    'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+  const SOURCES = [
+    {
+      moduleUrl: './vendor/mediapipe/vision_bundle.mjs',
+      wasmRoot: './vendor/mediapipe/wasm',
+      modelUrls: ['./vendor/mediapipe/hand_landmarker.task', MODEL_REMOTE_URL],
+      timeoutMs: 12000,
+    },
+    {
+      moduleUrl: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs',
+      wasmRoot: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
+      modelUrls: ['./vendor/mediapipe/hand_landmarker.task', MODEL_REMOTE_URL],
+      timeoutMs: 14000,
+    },
+    {
+      moduleUrl: 'https://fastly.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs',
+      wasmRoot: 'https://fastly.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
+      modelUrls: [MODEL_REMOTE_URL],
+      timeoutMs: 14000,
+    },
+    {
+      moduleUrl: 'https://unpkg.com/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs',
+      wasmRoot: 'https://unpkg.com/@mediapipe/tasks-vision@0.10.14/wasm',
+      modelUrls: [MODEL_REMOTE_URL],
+      timeoutMs: 14000,
+    },
+  ];
+
+  handLoadPromise = (async () => {
+    let lastErr = null;
+    for (const src of SOURCES) {
+      try {
+        const visionMod = await import(src.moduleUrl);
+        const fileset = await visionMod.FilesetResolver.forVisionTasks(src.wasmRoot);
+        let modelBuffer = null;
+        for (const mUrl of src.modelUrls) {
+          try {
+            modelBuffer = await fetchBinaryWithTimeout(mUrl, src.timeoutMs);
+            break;
+          } catch (e) {
+            lastErr = e;
+          }
+        }
+        if (!modelBuffer) continue;
+
+        for (const delegate of ['GPU', 'CPU']) {
+          try {
+            handLandmarker = await visionMod.HandLandmarker.createFromOptions(fileset, {
+              baseOptions: {
+                modelAssetBuffer: modelBuffer.slice(),
+                delegate,
+              },
+              runningMode: 'VIDEO',
+              numHands: 2,
+              minHandDetectionConfidence: 0.55,
+              minHandPresenceConfidence: 0.55,
+              minTrackingConfidence: 0.5,
+            });
+            gestureStatusEl.textContent = '比心变爱心 · 伸掌变五星';
+            return handLandmarker;
+          } catch (e) {
+            lastErr = e;
+          }
+        }
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+
     gestureStatusEl.textContent = '模型加载失败';
-    showToast('手势识别模型需要联网加载');
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      showToast('当前处于离线状态，手势模型加载失败');
+    } else if (lastErr && lastErr.name === 'AbortError') {
+      showToast('手势模型加载超时，请点击手势重试');
+    } else {
+      showToast('手势模型初始化失败，请点击手势重试');
+    }
     return null;
-  }
+  })().finally(() => {
+    if (!handLandmarker) handLoadPromise = null;
+  });
+
+  return handLoadPromise;
 }
 
 function runGestureLoop() {
@@ -2466,8 +2539,8 @@ async function toggleCamera() {
     cameraPip.setAttribute('aria-hidden', 'false');
     btnCamera.classList.add('active');
     cameraLabel.textContent = '手势 开';
-    await ensureHandLandmarker();
-    runGestureLoop();
+    const landmarker = await ensureHandLandmarker();
+    if (cameraActive && landmarker) runGestureLoop();
   } catch (_) {
     showToast('未获得摄像头权限，请在浏览器中允许访问');
   }
