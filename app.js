@@ -276,8 +276,9 @@ const DEFAULT_CONFIG = {
   theme: 'rose',
   colors: [...DEFAULT_CUSTOM_COLORS],
   topper: 'heart',
+  shape: 'tree',
   track: 'star',
-  bloom: 34,
+  bloom: 42,
   showCode: true,
   autoplay: true,
   title: 'Merry Christmas',
@@ -295,6 +296,8 @@ const THEME_TO_CODE = { rose: 'r', classic: 'c', frost: 'f', gold: 'g', custom: 
 const CODE_TO_THEME = { r: 'rose', c: 'classic', f: 'frost', g: 'gold', x: 'custom' };
 const TRACK_TO_CODE = { star: '0', last: '1', all: '2' };
 const CODE_TO_TRACK = { '0': 'star', '1': 'last', '2': 'all' };
+const SHAPE_TO_CODE = { tree: 't', heart: 'h', star: 's' };
+const CODE_TO_SHAPE = { t: 'tree', h: 'heart', s: 'star' };
 
 function buildCompactParams(cfg) {
   const sp = new URLSearchParams();
@@ -310,6 +313,7 @@ function buildCompactParams(cfg) {
 
   const defaultTop = getActiveTheme(cfg.theme).defaultTopper;
   if (cfg.topper !== defaultTop) sp.set('p', cfg.topper === 'star' ? 's' : 'h');
+  if (cfg.shape && cfg.shape !== 'tree') sp.set('s', SHAPE_TO_CODE[cfg.shape] || 't');
 
   const mCode = TRACK_TO_CODE[cfg.track] || '0';
   if (mCode !== '0') sp.set('m', mCode);
@@ -331,7 +335,7 @@ function buildCompactParams(cfg) {
 }
 
 function decodeShortParams(params) {
-  const shortKeys = ['t', 'k', 'p', 'm', 'b', 'd', 'a', 'ti', 'to', 'ln'];
+  const shortKeys = ['t', 'k', 'p', 's', 'm', 'b', 'd', 'a', 'ti', 'to', 'ln'];
   const hasAny = shortKeys.some((k) => params.has(k));
   if (!hasAny) return null;
 
@@ -345,6 +349,7 @@ function decodeShortParams(params) {
   const defaultTop = (theme === 'custom' ? buildCustomTheme(colors) : THEMES[theme] || THEMES.rose).defaultTopper;
   const pParam = params.get('p');
   const topper = pParam === 's' ? 'star' : pParam === 'h' ? 'heart' : defaultTop;
+  const shape = CODE_TO_SHAPE[params.get('s')] || 'tree';
 
   const track = CODE_TO_TRACK[params.get('m')] || DEFAULT_CONFIG.track;
   const bParam = params.get('b');
@@ -359,6 +364,7 @@ function decodeShortParams(params) {
     theme,
     colors,
     topper,
+    shape,
     track,
     bloom,
     showCode,
@@ -421,6 +427,7 @@ function loadInitialConfig() {
           ...DEFAULT_CONFIG,
           ...parsed,
           colors: Array.isArray(parsed.colors) && parsed.colors.length === 3 ? parsed.colors : [...DEFAULT_CUSTOM_COLORS],
+          shape: parsed.shape === 'heart' || parsed.shape === 'star' ? parsed.shape : 'tree',
           track: TRACKS[parsed.track] ? parsed.track : DEFAULT_CONFIG.track,
           bloom: typeof parsed.bloom === 'number' ? clamp(parsed.bloom, 0, 100) : DEFAULT_CONFIG.bloom,
           autoplay: parsed.autoplay !== false,
@@ -552,7 +559,7 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(dpr);
 renderer.setSize(width, height, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.06;
+renderer.toneMappingExposure = 1.18;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, width / height, 1, 6500);
@@ -635,7 +642,9 @@ const compositeMat = new THREE.ShaderMaterial({
   uniforms: {
     tScene: { value: null },
     tBloom: { value: null },
-    uBloomStrength: { value: 0.48 },
+    uBloomStrength: { value: 0.56 },
+    uExposure: { value: 1.24 },
+    uGamma: { value: 1.18 },
     uBgCenter: { value: new THREE.Color('#1b0718') },
     uBgEdge: { value: new THREE.Color('#040107') },
   },
@@ -647,18 +656,21 @@ const compositeMat = new THREE.ShaderMaterial({
     uniform sampler2D tScene;
     uniform sampler2D tBloom;
     uniform float uBloomStrength;
+    uniform float uExposure;
+    uniform float uGamma;
     uniform vec3 uBgCenter;
     uniform vec3 uBgEdge;
     varying vec2 vUv;
     void main() {
       vec2 d = vUv - vec2(0.5, 0.48);
       float rad = clamp(length(d) * 1.42, 0.0, 1.0);
-      vec3 bg = mix(uBgCenter, uBgEdge, pow(rad, 1.25));
+      vec3 bg = mix(uBgCenter, uBgEdge, pow(rad, 1.22)) * 1.12;
       vec3 base = texture2D(tScene, vUv).rgb;
       vec3 bloom = texture2D(tBloom, vUv).rgb;
-      vec3 col = bg + base + bloom * uBloomStrength;
-      col = col / (col + vec3(0.92));
-      col = pow(col, vec3(0.95));
+      vec3 col = bg + base * uExposure + bloom * uBloomStrength;
+      // 柔和曝光肩部映射 + 感知伽马提亮，避免电脑端偏暗且不损失深空对比度
+      col = vec3(1.0) - exp(-col * 1.16);
+      col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / uGamma));
       gl_FragColor = vec4(col, 1.0);
     }
   `,
@@ -669,11 +681,13 @@ const compositeMat = new THREE.ShaderMaterial({
 const postQuad = new THREE.Mesh(postQuadGeo, compositeMat);
 postScene.add(postQuad);
 
-// ==================== 弹簧相机、全端触控、PC 沉浸式视差、手机陀螺仪与马达震动 ====================
+// ==================== 弹簧相机、全端触控、PC 沉浸式锁定鼠标视差、手机陀螺仪与马达震动 ====================
 const yawSpring = new Spring(0, 96, 18, 1);
 const pitchSpring = new Spring(0.11, 125, 20, 1);
 const zoomSpring = new Spring(1, 135, 21, 1);
 const topperMorphSpring = new Spring(config.topper === 'star' ? 1 : 0, 86, 16, 1);
+const heartShapeSpring = new Spring(config.shape === 'heart' ? 1 : 0, 54, 13, 1);
+const starShapeSpring = new Spring(config.shape === 'star' ? 1 : 0, 54, 13, 1);
 const bloomSpring = new Spring(config.bloom / 100, 160, 24, 1);
 const gesturePulseSpring = new Spring(0, 120, 15, 1);
 const parallaxXSpring = new Spring(0, 92, 18, 1);
@@ -682,24 +696,67 @@ const parallaxYSpring = new Spring(0, 92, 18, 1);
 const isDesktopFinePointer = Boolean(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
 let immersiveIntroActive = false;
 let isUsingGyro = false;
+let isPointerLocked = false;
+let lockedParallaxX = 0;
+let lockedParallaxY = 0;
+
+function tryRequestPointerLock() {
+  if (!immersiveIntroActive || !isDesktopFinePointer || sheetOpen) return;
+  if (!canvas.requestPointerLock || document.pointerLockElement === canvas) return;
+  try {
+    const res = canvas.requestPointerLock();
+    if (res && typeof res.catch === 'function') res.catch(() => {});
+  } catch (_) {}
+}
+
+function releasePointerLock() {
+  if (document.pointerLockElement === canvas && document.exitPointerLock) {
+    try {
+      const res = document.exitPointerLock();
+      if (res && typeof res.catch === 'function') res.catch(() => {});
+    } catch (_) {}
+  }
+}
+
+document.addEventListener('pointerlockchange', () => {
+  isPointerLocked = document.pointerLockElement === canvas;
+  if (!isPointerLocked && immersiveIntroActive) {
+    lockedParallaxX = parallaxXSpring.value;
+    lockedParallaxY = parallaxYSpring.value;
+  }
+});
 
 function setImmersiveIntro(active) {
   const next = Boolean(active && isDesktopFinePointer);
   if (immersiveIntroActive === next) return;
   immersiveIntroActive = next;
   document.body.classList.toggle('immersive-intro', next);
+  if (next) {
+    lockedParallaxX = 0;
+    lockedParallaxY = 0;
+    tryRequestPointerLock();
+  } else {
+    releasePointerLock();
+  }
 }
 
-// PC 端鼠标移动微视差（无任何额外界面提示）
+// PC 端开场锁定鼠标后用相对增量驱动视差，未锁定时平滑兼容绝对光标坐标（无任何额外界面提示）
 window.addEventListener(
   'pointermove',
   (e) => {
     if (e.pointerType !== 'mouse') return;
     isUsingGyro = false;
-    const nx = clamp((e.clientX / Math.max(1, width)) * 2 - 1, -1, 1);
-    const ny = clamp((e.clientY / Math.max(1, height)) * 2 - 1, -1, 1);
-    parallaxXSpring.set(nx);
-    parallaxYSpring.set(-ny);
+    if (isPointerLocked) {
+      lockedParallaxX = clamp(lockedParallaxX + (e.movementX || 0) * 0.0026, -1, 1);
+      lockedParallaxY = clamp(lockedParallaxY - (e.movementY || 0) * 0.0026, -1, 1);
+      parallaxXSpring.set(lockedParallaxX);
+      parallaxYSpring.set(lockedParallaxY);
+    } else {
+      const nx = clamp((e.clientX / Math.max(1, width)) * 2 - 1, -1, 1);
+      const ny = clamp((e.clientY / Math.max(1, height)) * 2 - 1, -1, 1);
+      parallaxXSpring.set(nx);
+      parallaxYSpring.set(-ny);
+    }
   },
   { passive: true }
 );
@@ -825,7 +882,11 @@ function stopHaptic() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) stopHaptic();
+  if (document.hidden) {
+    stopHaptic();
+  } else {
+    lastFrameTime = performance.now();
+  }
 });
 
 const activePointers = new Map();
@@ -834,7 +895,10 @@ let lastPointerX = 0;
 let lastPointerY = 0;
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (immersiveIntroActive && e.pointerType === 'mouse') return;
+  if (immersiveIntroActive && e.pointerType === 'mouse') {
+    tryRequestPointerLock();
+    return;
+  }
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   canvas.setPointerCapture(e.pointerId);
   if (activePointers.size === 1) {
@@ -944,6 +1008,8 @@ const PARTICLE_VERT = `
 
 const PARTICLE_FRAG = `
   uniform float uOpacity;
+  uniform vec3 uTintColor;
+  uniform float uTintMix;
   varying vec3 vColor;
   varying float vAlpha;
   varying float vKind;
@@ -968,7 +1034,8 @@ const PARTICLE_FRAG = `
 
     float a = clamp(glow * vAlpha * uOpacity, 0.0, 1.0);
     if (a < 0.008) discard;
-    vec3 finalCol = mix(vColor, vec3(1.0), smoothstep(0.62, 1.22, glow) * 0.48);
+    vec3 tinted = mix(vColor, uTintColor, clamp(uTintMix, 0.0, 1.0));
+    vec3 finalCol = mix(tinted, vec3(1.0), smoothstep(0.58, 1.18, glow) * 0.50);
     gl_FragColor = vec4(finalCol * a, a);
   }
 `;
@@ -1419,6 +1486,54 @@ shockRing.rotation.x = -Math.PI / 2;
 shockRing.position.set(0, TREE_BOTTOM - 4, 0);
 stageGroup.add(shockRing);
 
+// 树底圆形可视化音频频谱环（音乐播放时随真实频谱实时跳动，静音时平滑隐去）
+const VIS_BAR_COUNT = 96;
+const VIS_BASE_RADIUS = 148;
+const audioVisGroup = new THREE.Group();
+audioVisGroup.position.set(0, TREE_BOTTOM - 4, 0);
+audioVisGroup.visible = false;
+stageGroup.add(audioVisGroup);
+
+const visInnerRingMat = new THREE.MeshBasicMaterial({
+  color: new THREE.Color('#ffd8ee'),
+  transparent: true,
+  opacity: 0,
+  side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+});
+const visInnerRing = new THREE.Mesh(new THREE.RingGeometry(VIS_BASE_RADIUS - 4.5, VIS_BASE_RADIUS - 1.2, 96), visInnerRingMat);
+visInnerRing.rotation.x = -Math.PI / 2;
+audioVisGroup.add(visInnerRing);
+
+const visBarGeo = new THREE.BoxGeometry(2.8, 1.0, 1.0);
+const visBarMat = new THREE.MeshBasicMaterial({
+  color: 0xffffff,
+  transparent: true,
+  opacity: 0,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+});
+const visBarsMesh = new THREE.InstancedMesh(visBarGeo, visBarMat, VIS_BAR_COUNT);
+audioVisGroup.add(visBarsMesh);
+
+const visWavePositions = new Float32Array(VIS_BAR_COUNT * 3);
+const visWaveGeo = new THREE.BufferGeometry();
+visWaveGeo.setAttribute('position', new THREE.BufferAttribute(visWavePositions, 3));
+const visWaveMat = new THREE.LineBasicMaterial({
+  color: new THREE.Color('#fff5fb'),
+  transparent: true,
+  opacity: 0,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+});
+const visWaveLoop = new THREE.LineLoop(visWaveGeo, visWaveMat);
+audioVisGroup.add(visWaveLoop);
+
+const visBins = new Float32Array(VIS_BAR_COUNT);
+const visDummy = new THREE.Object3D();
+let visFade = 0;
+
 // 双螺旋光丝（宽轨盘旋缓升）
 function getSpiralPos(p, phaseOffset = 0, radScale = 1) {
   const turns = 4.6;
@@ -1493,12 +1608,28 @@ const ptGalSpeed = new Float32Array(TREE_COUNT);
 const ptTargetX = new Float32Array(TREE_COUNT);
 const ptTargetY = new Float32Array(TREE_COUNT);
 const ptTargetZ = new Float32Array(TREE_COUNT);
+const ptHeartX = new Float32Array(TREE_COUNT);
+const ptHeartY = new Float32Array(TREE_COUNT);
+const ptHeartZ = new Float32Array(TREE_COUNT);
+const ptStarX = new Float32Array(TREE_COUNT);
+const ptStarY = new Float32Array(TREE_COUNT);
+const ptStarZ = new Float32Array(TREE_COUNT);
 const ptHeightNorm = new Float32Array(TREE_COUNT);
 const ptBaseAlpha = new Float32Array(TREE_COUNT);
 const ptGrowDelay = new Float32Array(TREE_COUNT);
 const ptPeelDelay = new Float32Array(TREE_COUNT);
 const ptSwirlDir = new Float32Array(TREE_COUNT);
 const ptRole = new Uint8Array(TREE_COUNT);
+
+// 整树重组用 3D 巨型五角星外/内顶点
+const BIG_STAR_OUTER = 196;
+const BIG_STAR_INNER = 78;
+const bigStarVerts = [];
+for (let k = 0; k < 10; k++) {
+  const a = (k * Math.PI) / 5 + Math.PI / 2;
+  const rad = k % 2 === 0 ? BIG_STAR_OUTER : BIG_STAR_INNER;
+  bigStarVerts.push([Math.cos(a) * rad, Math.sin(a) * rad]);
+}
 
 const heroSpec = PLANET_SPECS.find((sp) => sp.isHero) || PLANET_SPECS[PLANET_SPECS.length - 1];
 const tmpVec = new THREE.Vector3();
@@ -1592,6 +1723,40 @@ for (let i = 0; i < TREE_COUNT; i++) {
   else if (!isOuter && roll < 0.54) { role = 2; kind = 0; }
   else if (roll < 0.06) { role = 1; kind = 1; }
 
+  // 4) 整树重组目标 A：3D 立体饱满巨型爱心（外壳高亮轮廓 + 体积星核厚度）
+  const ht = Math.random() * TAU;
+  const hx0 = 16 * Math.pow(Math.sin(ht), 3);
+  const hy0 = 13 * Math.cos(ht) - 5 * Math.cos(2 * ht) - 2 * Math.cos(3 * ht) - Math.cos(4 * ht);
+  const hShell = Math.random() < 0.78 ? 0.85 + Math.random() * 0.16 : Math.pow(Math.random(), 0.58) * 0.85;
+  const hScale = 10.6;
+  const hDepth = Math.sqrt(Math.max(0.05, 1 - hShell * hShell * 0.72)) * 62;
+  const hzSign = Math.random() < 0.5 ? 1 : -1;
+  const hzLayer = Math.random() < 0.74 ? 0.72 + Math.random() * 0.28 : Math.random() * 0.72;
+  ptHeartX[i] = hx0 * hShell * hScale;
+  ptHeartY[i] = 22 + hy0 * hShell * hScale;
+  ptHeartZ[i] = hzSign * hzLayer * hDepth * (0.45 + 0.55 * Math.sin(clamp((hy0 + 17) / 30, 0, 1) * Math.PI));
+
+  // 5) 整树重组目标 B：3D 立体切面巨型五角星（前后 20 棱面 + 锐利脊线 + 星尘体积）
+  const seg = i % 10;
+  const vA = bigStarVerts[seg];
+  const vB = bigStarVerts[(seg + 1) % 10];
+  const faceSide = Math.random() < 0.5 ? 1 : -1;
+  let r1 = Math.random();
+  let r2 = Math.random();
+  if (r1 + r2 > 1) {
+    r1 = 1 - r1;
+    r2 = 1 - r2;
+  }
+  const edgeBias = Math.random() < 0.34 ? 0.10 : 1.0;
+  const wApex = (1 - r1 - r2) * edgeBias;
+  const rem = 1 - wApex;
+  const wA = (r1 / Math.max(0.0001, r1 + r2)) * rem;
+  const wB = rem - wA;
+  const volFill = Math.random() < 0.84 ? 0.94 + Math.random() * 0.07 : 0.34 + Math.random() * 0.60;
+  ptStarX[i] = (wA * vA[0] + wB * vB[0]) * volFill;
+  ptStarY[i] = 16 + (wA * vA[1] + wB * vB[1]) * volFill;
+  ptStarZ[i] = faceSide * wApex * 68 * volFill + (Math.random() - 0.5) * 4.5;
+
   ptRole[i] = role;
   treeSizes[i] =
     kind === 1
@@ -1601,7 +1766,7 @@ for (let i = 0; i < TREE_COUNT; i++) {
       : role === 0
       ? 3.1 + Math.random() * 3.6
       : 3.4 + Math.random() * 4.4;
-  ptBaseAlpha[i] = kind === 1 ? 0.14 + Math.random() * 0.12 : 0.40 + Math.random() * 0.44;
+  ptBaseAlpha[i] = kind === 1 ? 0.16 + Math.random() * 0.13 : 0.45 + Math.random() * 0.45;
   treePhases[i] = Math.random() * TAU;
   treeAlphas[i] = 0;
   treeKinds[i] = kind;
@@ -1622,6 +1787,8 @@ const treeMat = new THREE.ShaderMaterial({
     uScale: { value: 1.0 },
     uBeat: { value: 0 },
     uOpacity: { value: 1.0 },
+    uTintColor: { value: new THREE.Color('#ffffff') },
+    uTintMix: { value: 0.0 },
   },
   vertexShader: PARTICLE_VERT,
   fragmentShader: PARTICLE_FRAG,
@@ -1924,6 +2091,13 @@ function applyThemeColorsToScene(themeKey) {
   boxRibMat.color.set(th.boxRibbon);
   giftHaloMat.color.set(th.mid);
   shockRingMat.color.set(th.ribbon);
+  visInnerRingMat.color.set(th.ribbon);
+  visWaveMat.color.set(th.core);
+  for (let i = 0; i < VIS_BAR_COUNT; i++) {
+    const tMix = 0.5 + 0.5 * Math.sin((i / VIS_BAR_COUNT) * TAU * 2);
+    visBarsMesh.setColorAt(i, cMid.clone().lerp(cRib, tMix));
+  }
+  if (visBarsMesh.instanceColor) visBarsMesh.instanceColor.needsUpdate = true;
   spiralMat1.color.set(th.core);
   spiralMat2.color.set(th.mid);
   topperHaloMat.color.set(th.ribbon);
@@ -2290,15 +2464,17 @@ let lastVideoTime = -1;
 let gestureStableCandidate = null;
 let gestureStableFrames = 0;
 
-function setTopperWithEffect(newTopper, sourceLabel) {
-  if (config.topper === newTopper) return;
-  config.topper = newTopper;
-  topperMorphSpring.set(newTopper === 'star' ? 1 : 0);
+function setShapeWithEffect(newShape, sourceLabel) {
+  const validShape = newShape === 'heart' || newShape === 'star' ? newShape : 'tree';
+  if (config.shape === validShape) return;
+  config.shape = validShape;
+  heartShapeSpring.set(validShape === 'heart' ? 1 : 0);
+  starShapeSpring.set(validShape === 'star' ? 1 : 0);
   gesturePulseSpring.velocity += 5.5;
   lastCodeHtml = '';
   persistConfig(true);
   if (sheetOpen) {
-    syncSegmentedControl(topperSegment, topperThumbX, topperThumbW, 'topper', newTopper);
+    syncSegmentedControl(topperSegment, topperThumbX, topperThumbW, 'shape', validShape);
   }
   if (sourceLabel) showToast(sourceLabel);
 }
@@ -2328,12 +2504,20 @@ function classifyHands(hands) {
       return 'star';
     }
 
-    const pinchRatio = dist2D(lm[4], lm[8]) / palmSize;
+    const indexCurled = dist2D(lm[8], wrist) < dist2D(lm[6], wrist) * 1.06;
     const middleCurled = dist2D(lm[12], wrist) < dist2D(lm[10], wrist) * 1.08;
     const ringCurled = dist2D(lm[16], wrist) < dist2D(lm[14], wrist) * 1.08;
     const pinkyCurled = dist2D(lm[20], wrist) < dist2D(lm[18], wrist) * 1.08;
-    if (pinchRatio < 0.42 && middleCurled && ringCurled && pinkyCurled) {
+    const pinchRatio = dist2D(lm[4], lm[8]) / palmSize;
+
+    // 单手比心：拇指与食指指尖轻捏且未收进掌心，其余三指收拢
+    if (pinchRatio < 0.42 && middleCurled && ringCurled && pinkyCurled && dist2D(lm[8], wrist) > palmSize * 0.92) {
       return 'heart';
+    }
+
+    // 握拳：四指完全收拢且大拇指扣紧，恢复圣诞树形态
+    if (indexCurled && middleCurled && ringCurled && pinkyCurled && !thumbExt) {
+      return 'tree';
     }
   }
   return null;
@@ -2344,7 +2528,14 @@ function drawHandSkeleton(hands, detected) {
   const h = camOverlay.height;
   camOverlayCtx.clearRect(0, 0, w, h);
   if (!hands || hands.length === 0) return;
-  const color = detected === 'heart' ? '#ff85c0' : detected === 'star' ? '#ffd36b' : 'rgba(255,255,255,0.75)';
+  const color =
+    detected === 'heart'
+      ? '#ff85c0'
+      : detected === 'star'
+      ? '#ffd36b'
+      : detected === 'tree'
+      ? '#7ef0a8'
+      : 'rgba(255,255,255,0.75)';
   const connections = [
     [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],
     [5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],
@@ -2447,7 +2638,7 @@ async function ensureHandLandmarker() {
               minHandPresenceConfidence: 0.55,
               minTrackingConfidence: 0.5,
             });
-            gestureStatusEl.textContent = '比心变爱心 · 伸掌变五星';
+            gestureStatusEl.textContent = '比心爱心 · 伸掌五星 · 握拳回树';
             return handLandmarker;
           } catch (e) {
             lastErr = e;
@@ -2493,17 +2684,20 @@ function runGestureLoop() {
     gestureStableFrames++;
     if (gestureStableFrames === 6) {
       if (detected === 'heart') {
-        gestureStatusEl.textContent = '比心 -> 3D 爱心';
-        setTopperWithEffect('heart', '识别到比心，树顶已切换为 3D 爱心');
+        gestureStatusEl.textContent = '比心 -> 整树 3D 爱心';
+        setShapeWithEffect('heart', '识别到比心，圣诞树已重组为 3D 爱心');
       } else if (detected === 'star') {
-        gestureStatusEl.textContent = '伸掌 -> 五角星';
-        setTopperWithEffect('star', '识别到伸出手掌，树顶已切换为五角星');
+        gestureStatusEl.textContent = '伸掌 -> 整树五角星';
+        setShapeWithEffect('star', '识别到伸出手掌，圣诞树已重组为立体五角星');
+      } else if (detected === 'tree') {
+        gestureStatusEl.textContent = '握拳 -> 恢复圣诞树';
+        setShapeWithEffect('tree', '识别到握拳，粒子已恢复为圣诞树');
       }
     }
   } else {
     gestureStableCandidate = detected;
     gestureStableFrames = detected ? 1 : 0;
-    if (!detected && hands.length === 0) gestureStatusEl.textContent = '比心变爱心 · 伸掌变五星';
+    if (!detected && hands.length === 0) gestureStatusEl.textContent = '比心爱心 · 伸掌五星 · 握拳回树';
   }
 }
 
@@ -2605,6 +2799,7 @@ function applyThemeToPage(themeKey) {
 
 function openSettings() {
   sheetOpen = true;
+  releasePointerLock();
   settingsBackdrop.classList.add('open');
   settingsBackdrop.setAttribute('aria-hidden', 'false');
   inputTitle.value = config.title;
@@ -2622,7 +2817,7 @@ function openSettings() {
   requestAnimationFrame(() => {
     syncSegmentedControl(themeSegment, themeThumbX, themeThumbW, 'theme', config.theme, true);
     syncSegmentedControl(musicSegment, musicThumbX, musicThumbW, 'track', config.track, true);
-    syncSegmentedControl(topperSegment, topperThumbX, topperThumbW, 'topper', config.topper, true);
+    syncSegmentedControl(topperSegment, topperThumbX, topperThumbW, 'shape', config.shape || 'tree', true);
   });
   sheetSpring.set(1);
 }
@@ -2696,8 +2891,24 @@ function render(now) {
   pitchSpring.step(rawDt);
   zoomSpring.step(rawDt);
   const topperMorph = topperMorphSpring.step(rawDt);
+  const wHeartRaw = clamp(heartShapeSpring.step(rawDt), 0, 1);
+  const wStarRaw = clamp(starShapeSpring.step(rawDt), 0, 1);
+  const shapeSum = wHeartRaw + wStarRaw;
+  const wHeart = shapeSum > 1 ? wHeartRaw / shapeSum : wHeartRaw;
+  const wStar = shapeSum > 1 ? wStarRaw / shapeSum : wStarRaw;
+  const wTree = clamp(1 - wHeart - wStar, 0, 1);
+  const morphSwirl = Math.sin(clamp(wHeart + wStar, 0, 1) * Math.PI);
+  const treeAddonVis = smoothstep(0.28, 0.96, wTree);
   const bloomLevel = clamp(bloomSpring.step(rawDt), 0, 1);
   const gesturePulse = gesturePulseSpring.step(rawDt);
+
+  // 整树重组为爱心/五角星时叠加柔和形态色晕
+  const tintMix = clamp(wHeart * 0.36 + wStar * 0.38, 0, 0.42);
+  if (tintMix > 0.002) {
+    const heartShare = wHeart / Math.max(0.0001, wHeart + wStar);
+    treeMat.uniforms.uTintColor.value.setRGB(1.0, lerp(0.88, 0.48, heartShare), lerp(0.49, 0.76, heartShare));
+  }
+  treeMat.uniforms.uTintMix.value = tintMix;
 
   const sv = sheetSpring.step(rawDt);
   if (sv > 0.002 || sheetOpen) {
@@ -2986,9 +3197,21 @@ function render(now) {
         const b3 = uG * uG * uG;
 
         const sw = ptSwirlDir[i];
-        const tx = ptTargetX[i];
-        const ty = ptTargetY[i];
-        const tz = ptTargetZ[i];
+        const heartBeat = 1 + (0.025 * Math.sin(wallTime * 3.1) + beatPulse * 0.045) * wHeart;
+        let tx = (ptTargetX[i] * wTree + ptHeartX[i] * wHeart + ptStarX[i] * wStar) * heartBeat;
+        let ty = (ptTargetY[i] * wTree + ptHeartY[i] * wHeart + ptStarY[i] * wStar) * heartBeat;
+        let tz = (ptTargetZ[i] * wTree + ptHeartZ[i] * wHeart + ptStarZ[i] * wStar) * heartBeat;
+
+        if (morphSwirl > 0.004) {
+          const angSw = morphSwirl * 1.45 * sw;
+          const cs = Math.cos(angSw);
+          const sn = Math.sin(angSw);
+          const rx = tx * cs - tz * sn;
+          const rz = tx * sn + tz * cs;
+          const expand = 1 + morphSwirl * 0.14;
+          tx = rx * expand;
+          tz = rz * expand;
+        }
 
         // 控制点 1：沿银河切线顺势腾起；控制点 2：贴近树廓螺旋收拢落位
         const c1x = x * 0.76 - z * 0.42 * sw;
@@ -3004,7 +3227,7 @@ function render(now) {
 
         const waveDist = Math.abs(ptHeightNorm[i] - shimmerWaveH);
         const waveBoost = waveDist < 0.095 ? Math.pow(1 - waveDist / 0.095, 1.5) * (0.48 + bass * 0.34 + treble * 0.20) : 0;
-        aMult = lerp(aMult, 1.0, uG) + Math.sin(uG * Math.PI) * 0.24 + waveBoost + gesturePulse * 0.22;
+        aMult = lerp(aMult, 1.0, uG) + Math.sin(uG * Math.PI) * 0.24 + morphSwirl * 0.20 + waveBoost + gesturePulse * 0.22;
       }
 
       treePositions[i * 3] = x;
@@ -3018,16 +3241,16 @@ function render(now) {
     treePoints.visible = false;
   }
 
-  // ---- 5. 3D 礼盒浮现开盒与能量波纹（对齐当前 BGM 乐句节点） ----
+  // ---- 5. 3D 礼盒浮现开盒、能量波纹与树底圆形音乐频谱可视化环 ----
   const boxIntroStart = c.treeStart - 0.9;
   const introBoxVis = smootherstep(boxIntroStart, boxIntroStart + 0.9, t) * (1 - smootherstep(c.treeStart + 1.8, c.treeStart + 3.0, t));
   const permanentBoxVis = smootherstep(c.ribbonStart - 1.4, c.ribbonStart + 0.4, t);
-  const boxAlpha = Math.max(introBoxVis, permanentBoxVis * 0.92);
+  const boxAlpha = Math.max(introBoxVis, permanentBoxVis * 0.92 * treeAddonVis);
 
   giftGroup.visible = boxAlpha > 0.01;
   if (giftGroup.visible) {
     const openP = t < c.treeStart + 3.2 ? smootherstep(c.treeStart - 0.1, c.treeStart + 1.1, t) : 0;
-    const sc = t < c.treeStart + 3.2 ? lerp(0.45, 1.12, smootherstep(boxIntroStart, boxIntroStart + 1.0, t)) : 0.88;
+    const sc = t < c.treeStart + 3.2 ? lerp(0.45, 1.12, smootherstep(boxIntroStart, boxIntroStart + 1.0, t)) : 0.88 * lerp(0.65, 1.0, treeAddonVis);
     giftGroup.scale.setScalar(sc);
     giftGroup.rotation.y = wallTime * 0.25;
     lidPivot.rotation.x = -openP * 0.62;
@@ -3037,6 +3260,51 @@ function render(now) {
     boxEdgeMat.opacity = boxAlpha * 0.78;
     boxRibMat.opacity = boxAlpha * 0.88;
     giftHaloMat.opacity = boxAlpha * (0.36 + openP * 0.38 + beatPulse * 0.16);
+  }
+
+  // 树底圆形音频频谱环：音乐实际播放时按真实频谱实时跳动，暂停或静音时平滑淡出
+  const visTarget = isMusicActuallyPlaying && t > c.ribbonStart - 1.2 ? smootherstep(c.ribbonStart - 1.2, c.ribbonStart + 0.6, t) : 0;
+  visFade = lerp(visFade, visTarget, visTarget > visFade ? 0.10 : 0.08);
+  if (visFade > 0.008) {
+    audioVisGroup.visible = true;
+    audioVisGroup.rotation.y += rawDt * (0.16 + mid * 0.12);
+    visInnerRing.scale.setScalar(1 + bass * 0.065);
+    visInnerRingMat.opacity = visFade * (0.46 + bass * 0.36);
+
+    const halfCount = VIS_BAR_COUNT >> 1;
+    const maxBin = freqData ? Math.min(52, freqData.length - 1) : 48;
+    for (let i = 0; i < VIS_BAR_COUNT; i++) {
+      const sym = i < halfCount ? i : VIS_BAR_COUNT - 1 - i;
+      const binRatio = sym / Math.max(1, halfCount - 1);
+      const binIdx = 1 + Math.floor(Math.pow(binRatio, 1.15) * (maxBin - 1));
+      const rawAmp = freqData && freqData.length > binIdx ? freqData[binIdx] / 255 : beatPulse * (0.4 + 0.4 * Math.sin(wallTime * 5 + i * 0.3));
+      visBins[i] = lerp(visBins[i], rawAmp, 0.34);
+
+      const amp = visBins[i];
+      const radialLen = 6 + Math.pow(amp, 1.22) * 64 + bass * 10;
+      const barH = 2.6 + amp * 28;
+      const ang = (i / VIS_BAR_COUNT) * TAU;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const midR = VIS_BASE_RADIUS + radialLen * 0.5;
+
+      visDummy.position.set(ca * midR, barH * 0.35, sa * midR);
+      visDummy.rotation.set(0, -ang + Math.PI / 2, 0);
+      visDummy.scale.set(1, barH, radialLen);
+      visDummy.updateMatrix();
+      visBarsMesh.setMatrixAt(i, visDummy.matrix);
+
+      const waveR = VIS_BASE_RADIUS + radialLen + 7;
+      visWavePositions[i * 3] = ca * waveR;
+      visWavePositions[i * 3 + 1] = barH * 0.65 + 2.5;
+      visWavePositions[i * 3 + 2] = sa * waveR;
+    }
+    visBarsMesh.instanceMatrix.needsUpdate = true;
+    visWaveGeo.attributes.position.needsUpdate = true;
+    visBarMat.opacity = visFade * (0.72 + beatPulse * 0.24);
+    visWaveMat.opacity = visFade * (0.62 + treble * 0.32);
+  } else {
+    audioVisGroup.visible = false;
   }
 
   if (t >= c.shatter + 0.1 && t <= c.shatter + 2.3) {
@@ -3058,8 +3326,9 @@ function render(now) {
     const rScale = 52 + rip * 185;
     shockRing.position.set(0, TREE_BOTTOM - 4, 0);
     shockRing.scale.set(rScale, rScale, 1);
-    shockRingMat.opacity = smootherstep(c.ribbonStart - 1.0, c.ribbonStart + 1.0, t) * (1 - rip) * (0.24 + beatPulse * 0.14);
-    shockRing.visible = true;
+    const quietScale = lerp(1.0, 0.35, visFade);
+    shockRingMat.opacity = smootherstep(c.ribbonStart - 1.0, c.ribbonStart + 1.0, t) * (1 - rip) * (0.24 + beatPulse * 0.14) * quietScale;
+    shockRing.visible = shockRingMat.opacity > 0.008;
   } else {
     shockRing.visible = false;
   }
@@ -3106,12 +3375,12 @@ function render(now) {
 
   // ---- 7. 240 颗立体彩球装饰 ----
   const ornStart = c.ribbonStart - 1.8;
-  if (t > ornStart) {
+  if (t > ornStart && treeAddonVis > 0.01) {
     ornMesh.visible = true;
     for (let i = 0; i < ORNAMENT_COUNT; i++) {
       const o = ornData[i];
       const op = easeOutQuint(clamp((t - ornStart - o.delay * 1.45) / 1.35, 0, 1));
-      const sc = o.scale * op * (0.92 + 0.08 * Math.sin(wallTime * 2.6 + o.phase) + beatPulse * 0.14);
+      const sc = o.scale * op * treeAddonVis * (0.92 + 0.08 * Math.sin(wallTime * 2.6 + o.phase) + beatPulse * 0.14);
       dummyObj.position.set(o.x, o.y, o.z);
       dummyObj.scale.setScalar(sc);
       dummyObj.updateMatrix();
@@ -3123,7 +3392,7 @@ function render(now) {
   }
 
   // ---- 8. 2,400 颗绕树螺旋流光带 ----
-  if (t >= c.ribbonStart) {
+  if (t >= c.ribbonStart && treeAddonVis > 0.01) {
     ribbonPoints.visible = true;
     ribMat.uniforms.uTime.value = wallTime;
     ribMat.uniforms.uBeat.value = beatPulse;
@@ -3134,7 +3403,7 @@ function render(now) {
         ribAlphas[i] = 0;
       } else {
         const headGlow = rd.p > ribProg - 0.055 && ribProg < 1 ? 1.55 : 1.0;
-        ribAlphas[i] = clamp(rd.baseAlpha * headGlow * (0.9 + beatPulse * 0.22), 0, 1);
+        ribAlphas[i] = clamp(rd.baseAlpha * headGlow * treeAddonVis * (0.9 + beatPulse * 0.22), 0, 1);
       }
     }
     ribGeo.attributes.aAlpha.needsUpdate = true;
@@ -3142,8 +3411,8 @@ function render(now) {
     ribbonPoints.visible = false;
   }
 
-  // ---- 9. 960 颗 3D 树顶粒子（爱心 / 五角星手势变形） ----
-  if (t >= c.topperStart) {
+  // ---- 9. 960 颗 3D 树顶粒子（圣诞树形态时显示，整树重组时平滑隐去） ----
+  if (t >= c.topperStart && treeAddonVis > 0.01) {
     topperPoints.visible = true;
     topMat.uniforms.uTime.value = wallTime;
     topMat.uniforms.uBeat.value = beatPulse;
@@ -3165,7 +3434,7 @@ function render(now) {
       topPositions[i * 3] = bx * cts - bz * sts;
       topPositions[i * 3 + 1] = lerp(tp.sy, ty, topP);
       topPositions[i * 3 + 2] = bx * sts + bz * cts;
-      topAlphas[i] = tp.baseAlpha * topP;
+      topAlphas[i] = tp.baseAlpha * topP * treeAddonVis;
     }
     topGeo.attributes.position.needsUpdate = true;
     topGeo.attributes.aAlpha.needsUpdate = true;
@@ -3173,7 +3442,7 @@ function render(now) {
     topperHalo.visible = true;
     const hs = (96 + beatPulse * 24 + gesturePulse * 26) * topP;
     topperHalo.scale.set(hs, hs, 1);
-    topperHaloMat.opacity = 0.44 * topP;
+    topperHaloMat.opacity = 0.44 * topP * treeAddonVis;
   } else {
     topperPoints.visible = false;
     topperHalo.visible = false;
@@ -3277,7 +3546,6 @@ themeSegment.addEventListener('click', (e) => {
     const recTopper = THEMES[themeKey].defaultTopper;
     config.topper = recTopper;
     topperMorphSpring.set(recTopper === 'star' ? 1 : 0);
-    syncSegmentedControl(topperSegment, topperThumbX, topperThumbW, 'topper', recTopper);
   }
   persistConfig(true);
 });
@@ -3313,8 +3581,15 @@ musicSegment.addEventListener('click', (e) => {
 topperSegment.addEventListener('click', (e) => {
   const btn = e.target.closest('.segment-btn');
   if (!btn) return;
-  setTopperWithEffect(btn.dataset.topper);
-  syncSegmentedControl(topperSegment, topperThumbX, topperThumbW, 'topper', btn.dataset.topper);
+  const nextShape = btn.dataset.shape;
+  if (!nextShape) return;
+  const labels = {
+    tree: '粒子已恢复为圣诞树',
+    heart: '整树粒子已重组为 3D 爱心',
+    star: '整树粒子已重组为立体五角星',
+  };
+  setShapeWithEffect(nextShape, labels[nextShape]);
+  syncSegmentedControl(topperSegment, topperThumbX, topperThumbW, 'shape', nextShape);
 });
 
 if (toggleAutoplayBtn) {
@@ -3362,6 +3637,8 @@ setImmersiveIntro(true);
 applyThemeToPage(config.theme);
 loadTrack(config.track, false);
 topperMorphSpring.set(config.topper === 'star' ? 1 : 0, true);
+heartShapeSpring.set(config.shape === 'heart' ? 1 : 0, true);
+starShapeSpring.set(config.shape === 'star' ? 1 : 0, true);
 bloomSpring.set(config.bloom / 100, true);
 syncBloomSliderUI(config.bloom);
 buildGreetingDOM();

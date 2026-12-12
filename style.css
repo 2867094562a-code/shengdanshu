@@ -1,4 +1,7 @@
+@import url("https://cdn.jsdelivr.net/npm/misans@5.0.0/lib/Normal/MiSansVF.min.css");
+
 :root {
+  --font-sans: "MiSans VF", "MiSans", -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
   --accent: #ff85c0;
   --accent-strong: #ff4d9e;
   --accent-glow: rgba(255, 130, 194, 0.42);
@@ -56,7 +59,8 @@ body {
   overflow: hidden;
   background: #020103;
   color: var(--text-main);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  font-family: var(--font-sans);
+  font-weight: 380;
   user-select: none;
   -webkit-user-select: none;
   -webkit-font-smoothing: antialiased;
@@ -154,8 +158,9 @@ body {
   padding: 8px 16px;
   border-radius: 999px;
   color: rgba(255, 255, 255, 0.92);
+  font-family: var(--font-sans);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 450;
   letter-spacing: 0.02em;
   cursor: pointer;
   transform: translate(-50%, 0) scale(1);
@@ -226,9 +231,11 @@ body {
 }
 
 .code-header {
+  font-family: var(--font-sans);
+  font-weight: 460;
   font-size: clamp(12px, 1.05vw, 15px);
   letter-spacing: 0.04em;
-  color: rgba(255, 240, 248, 0.8);
+  color: rgba(255, 240, 248, 0.84);
   padding-bottom: 10px;
   margin-bottom: 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
@@ -293,10 +300,10 @@ body {
 }
 
 .greeting-title {
-  font-family: "Snell Roundhand", "Apple Chancery", "Brush Script MT", cursive;
-  font-weight: 400;
-  font-size: clamp(36px, 4.2vw, 64px);
-  line-height: 1.18;
+  font-family: var(--font-sans);
+  font-weight: 660;
+  font-size: clamp(32px, 3.6vw, 56px);
+  line-height: 1.15;
   background: linear-gradient(
     112deg,
     var(--text-main) 0%,
@@ -312,8 +319,8 @@ body {
   color: transparent;
   filter: blur(16px) drop-shadow(0 0 22px var(--accent-glow));
   white-space: nowrap;
-  margin-bottom: 18px;
-  letter-spacing: 0.14em;
+  margin-bottom: 16px;
+  letter-spacing: 0.10em;
   opacity: 0;
   transform: translate3d(0, 22px, 0) scale(0.95);
   clip-path: inset(-12% 100% -18% 0);
@@ -328,7 +335,7 @@ body {
 
 .greeting-title.reveal {
   opacity: 1;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.015em;
   filter: blur(0px) drop-shadow(0 0 18px var(--accent-glow));
   transform: translate3d(0, 0, 0) scale(1);
   clip-path: inset(-12% -6% -18% 0);
@@ -341,12 +348,13 @@ body {
 }
 
 .greeting-to {
-  font-family: "Xingkai SC", "STXingkai", "Kaiti SC", "STKaiti", serif;
-  font-size: clamp(21px, 1.95vw, 30px);
-  letter-spacing: 0.18em;
+  font-family: var(--font-sans);
+  font-weight: 480;
+  font-size: clamp(19px, 1.7vw, 26px);
+  letter-spacing: 0.14em;
   color: var(--text-main);
   text-shadow: 0 0 14px var(--accent-glow);
-  margin-bottom: 16px;
+  margin-bottom: 14px;
   opacity: 0;
   filter: blur(12px);
   transform: translate3d(0, 20px, 0) scale(0.97);
@@ -362,16 +370,17 @@ body {
 
 .greeting-to.reveal {
   opacity: 1;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   filter: blur(0px);
   transform: translate3d(0, 0, 0) scale(1);
   clip-path: inset(0 0 -12% 0);
 }
 
 .greeting-body {
-  font-family: "Xingkai SC", "STXingkai", "Kaiti SC", "STKaiti", serif;
-  font-size: clamp(16px, 1.48vw, 23px);
-  line-height: 1.96;
+  font-family: var(--font-sans);
+  font-weight: 280;
+  font-size: clamp(15px, 1.32vw, 20px);
+  line-height: 2.02;
   color: var(--text-sub);
 }
 
@@ -514,8 +523,9 @@ body {
   background: transparent;
   border: none;
   color: rgba(255, 255, 255, 0.92);
+  font-family: var(--font-sans);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 450;
   letter-spacing: 0.02em;
   padding: 7px 11px;
   border-radius: 999px;
@@ -597,8 +607,9 @@ body {
 }
 
 .sheet-header h2 {
+  font-family: var(--font-sans);
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 580;
   letter-spacing: -0.01em;
   color: #ffffff;
 }
@@ -606,7 +617,8 @@ body {
 .sheet-sub {
   margin-top: 3px;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.62);
+  font-weight: 340;
+  color: rgba(255, 255, 255, 0.66);
 }
 
 .icon-close {
@@ -635,8 +647,8 @@ body {
 .group-label {
   display: block;
   font-size: 12px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.72);
+  font-weight: 460;
+  color: rgba(255, 255, 255, 0.76);
   margin-bottom: 7px;
 }
 
@@ -656,7 +668,7 @@ body {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--accent);
-  font-weight: 600;
+  font-weight: 560;
 }
 
 .ios-slider {
@@ -726,9 +738,10 @@ body {
   padding: 7px 6px;
   border: none;
   background: transparent;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.74);
+  font-family: var(--font-sans);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 440;
   cursor: pointer;
   transition: color 0.25s ease;
   white-space: nowrap;
@@ -886,8 +899,9 @@ body {
   flex: 1;
   padding: 11px 14px;
   border-radius: 14px;
+  font-family: var(--font-sans);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 480;
   cursor: pointer;
   transition: transform 0.35s var(--ios-bounce), filter 0.25s ease, background 0.25s ease;
 }

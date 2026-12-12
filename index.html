@@ -49,7 +49,7 @@
     </div>
     <div class="camera-footer">
       <span id="gesture-dot" class="gesture-dot"></span>
-      <span id="gesture-status" class="gesture-status">比心变爱心 · 伸掌变五星</span>
+      <span id="gesture-status" class="gesture-status">比心爱心 · 伸掌五星 · 握拳回树</span>
     </div>
   </div>
 
@@ -60,7 +60,7 @@
       <span>重播</span>
     </button>
     <span class="glass-sep"></span>
-    <button id="btn-camera" class="glass-btn" type="button" title="摄像头手势控制：比心变爱心，张开手掌变五角星">
+    <button id="btn-camera" class="glass-btn" type="button" title="摄像头手势控制：比心变爱心，伸掌变五角星，握拳恢复圣诞树">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
       <span id="camera-label">手势</span>
     </button>
@@ -148,18 +148,19 @@
       <div class="setting-group">
         <div class="slider-header">
           <span class="group-label">辉光强度</span>
-          <span id="bloom-value" class="slider-val">32%</span>
+          <span id="bloom-value" class="slider-val">42%</span>
         </div>
-        <input id="input-bloom" class="ios-slider" type="range" min="0" max="100" step="1" value="32" />
+        <input id="input-bloom" class="ios-slider" type="range" min="0" max="100" step="1" value="42" />
       </div>
 
-      <!-- 树顶造型 -->
+      <!-- 粒子形态（整树重组） -->
       <div class="setting-group">
-        <span class="group-label">树顶造型</span>
+        <span class="group-label">粒子形态（整树重组）</span>
         <div id="topper-segment" class="segmented-control">
           <div id="topper-thumb" class="segment-thumb"></div>
-          <button type="button" class="segment-btn" data-topper="heart">3D 爱心</button>
-          <button type="button" class="segment-btn" data-topper="star">五角星</button>
+          <button type="button" class="segment-btn" data-shape="tree">圣诞树</button>
+          <button type="button" class="segment-btn" data-shape="heart">3D 爱心</button>
+          <button type="button" class="segment-btn" data-shape="star">五角星</button>
         </div>
       </div>
 
