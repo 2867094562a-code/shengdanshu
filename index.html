@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Merry Christmas · noel.js</title>
+  <link rel="icon" href="data:,"><title>Noël · 星河圣诞</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body data-theme="rose">
@@ -20,15 +20,42 @@
     </defs>
   </svg>
 
+
   <canvas id="scene"></canvas>
+  <canvas id="sparks"></canvas>
+  <div id="loader"><b>✧</b><div id="progress">正在点亮星河…</div><progress></progress><button hidden onclick="location.reload()">重新加载</button></div>
+  <script>
+    window.noelError=()=>{
+      const loader=document.getElementById('loader');
+      loader.hidden=false;
+      loader.querySelector('progress').hidden=true;
+      loader.querySelector('button').hidden=false;
+      document.getElementById('progress').textContent='圣诞快乐，愿你平安喜乐。请检查网络及浏览器 WebGL 2 支持后重试。';
+    };
+    window.addEventListener('error',e=>{if(e.target?.id==='entry'||(e.error&&!document.getElementById('loader').hidden))noelError()},true);
+    setTimeout(()=>{if(!document.getElementById('loader').hidden)noelError()},30000);
+  </script>
+  <div id="album"></div>
+  <dialog id="photo"><button aria-label="关闭照片">×</button><img alt="回忆照片"></dialog>
+  <header>
+    <div class="mark"><svg viewBox="0 0 40 40" width="32" height="32" fill="none" stroke="currentColor"><path d="M20 0Q21 19 37 20Q21 21 20 40Q19 21 3 20Q19 19 20 0Z" fill="currentColor"/><path d="M7 7L33 33M7 33L33 7"/><circle cx="20" cy="20" r="13" stroke-dasharray="15 6"/></svg>Noël</div>
+    <span id="count"></span>
+    <nav>
+      <button id="wall" aria-label="保存壁纸" title="保存壁纸"><svg viewBox="0 0 24 24"><path d="M4 6h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+      <button id="fullscreen" aria-label="全屏沉浸" title="全屏沉浸"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+    </nav>
+  </header>
+  <button id="skip">跳过开场　›</button>
+  <div id="foot">拖动旋转　·　长按聚星　·　双击烟花</div>
+
 
   <!-- 顶部轻提示：一键开启音乐并同步星河变速 -->
   <button id="bgm-hint" class="bgm-hint liquid-glass" type="button" aria-label="开启圣诞背景音乐">
     <span class="bgm-pulse-dot"></span>
-    <span>轻触开启圣诞音乐 · 同步星河律动</span>
+    <span><span id="song">开启音乐</span></span>
   </button>
 
-  <!-- 左侧代码打字区 -->
+  <!-- 代码打字打字区 -->
   <aside id="code-panel" aria-label="noel.js">
     <div class="code-header">noel.js</div>
     <pre id="code-lines" class="code-body"></pre>
@@ -72,12 +99,13 @@
     <span class="glass-sep"></span>
     <button id="btn-settings" class="glass-btn glass-btn-accent" type="button" title="主题、辉光与文案设置">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      <span>设置</span>
+      <span>定制</span>
     </button>
+    <button class="glass-btn" id="share"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 15V2m-5 5 5-5 5 5M5 10H3v11h18V10h-2"/></svg>分享</button>
   </div>
 
   <!-- iOS 液态玻璃设置面板（手机端自动变为底部弹出 Sheet） -->
-  <div id="settings-backdrop" class="sheet-backdrop" aria-hidden="true">
+  <div id="settings-backdrop" inert class="sheet-backdrop" aria-hidden="true">
     <div id="settings-sheet" class="settings-sheet liquid-glass" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       <div class="sheet-grabber" aria-hidden="true"></div>
       <div class="sheet-header">
@@ -95,10 +123,14 @@
         <span class="group-label">光效与星球主题</span>
         <div id="theme-segment" class="segmented-control">
           <div id="theme-thumb" class="segment-thumb"></div>
-          <button type="button" class="segment-btn" data-theme="rose">粉金</button>
-          <button type="button" class="segment-btn" data-theme="classic">红绿金</button>
-          <button type="button" class="segment-btn" data-theme="frost">冰蓝</button>
-          <button type="button" class="segment-btn" data-theme="gold">鎏金</button>
+          <button type="button" class="segment-btn" data-theme="rose">粉金星河</button>
+          <button type="button" class="segment-btn" data-theme="classic">圣诞经典</button>
+          <button type="button" class="segment-btn" data-theme="frost">冰雪奇境</button>
+          <button type="button" class="segment-btn" data-theme="gold">黑金奢华</button>
+          <button type="button" class="segment-btn" data-theme="lilac">紫月星云</button>
+          <button type="button" class="segment-btn" data-theme="aurora">极光之夜</button>
+          <button type="button" class="segment-btn" data-theme="wine">玫瑰之约</button>
+          <button type="button" class="segment-btn" data-theme="snow">纯白初雪</button>
           <button type="button" class="segment-btn" data-theme="custom">自定义</button>
         </div>
 
@@ -150,7 +182,7 @@
           <span class="group-label">辉光强度</span>
           <span id="bloom-value" class="slider-val">42%</span>
         </div>
-        <input id="input-bloom" class="ios-slider" type="range" min="0" max="100" step="1" value="42" />
+        <input id="input-bloom" aria-label="辉光强度" class="ios-slider" type="range" min="0" max="100" step="1" value="42" />
       </div>
 
       <!-- 粒子形态（整树重组） -->
@@ -161,20 +193,36 @@
           <button type="button" class="segment-btn" data-shape="tree">圣诞树</button>
           <button type="button" class="segment-btn" data-shape="heart">3D 爱心</button>
           <button type="button" class="segment-btn" data-shape="star">五角星</button>
+          <button class="segment-btn" data-shape="galaxy">银河</button>
+          <button class="segment-btn" data-shape="planet">星球</button>
+          <button class="segment-btn" data-shape="flake">雪花</button>
+          <button class="segment-btn" data-shape="rings">双环</button>
+          <button class="segment-btn" data-shape="text">姓名</button>
+        </div>
+        <label class="field">粒子姓名<input id="particle-name" type="text" maxlength="16" placeholder="Noël" /></label>
+        <div class="setting-group extra">
+          <label>画质 <select id="quality"><option value="auto">自动调节</option><option value="0">流畅 · 1.2 万</option><option value="1">均衡 · 3 万</option><option value="2">高清 · 6 万</option><option value="3">极致 · 10 万</option></select></label>
+          <label>音量 <input type="range" id="volume" min="0" max="1" step=".01" value=".72"/></label>
+          <label>自选音乐<input type="file" id="song-file" accept="audio/*"/></label>
+          <label>照片回忆<input type="file" multiple id="photos" accept="image/*"/></label>
+          <button id="clear-photos">清空照片</button>
+          <p>可选 12 张照片，轻触放大。照片和自选音乐只在本次页面中使用，复制链接不含本地文件。导出前请确认可以分享所选素材。</p>
+          <button id="pack">导出离线贺卡</button>
+          <button id="reset">恢复默认设置</button>
         </div>
       </div>
 
-      <!-- 开关行：打开即播 BGM + 左侧代码 -->
+      <!-- 开关行：打开即播 BGM + 代码打字 -->
       <div class="setting-row">
         <div class="setting-group half toggle-group">
           <span class="group-label">打开即播 BGM（渐入）</span>
-          <button id="toggle-autoplay" class="ios-switch on" type="button" role="switch" aria-checked="true">
+          <button id="toggle-autoplay" aria-label="自动播放" class="ios-switch on" type="button" role="switch" aria-checked="true">
             <span class="ios-switch-knob"></span>
           </button>
         </div>
         <div class="setting-group half toggle-group">
-          <span class="group-label">左侧代码</span>
-          <button id="toggle-code" class="ios-switch on" type="button" role="switch" aria-checked="true">
+          <span class="group-label">代码打字</span>
+          <button id="toggle-code" aria-label="显示代码" class="ios-switch on" type="button" role="switch" aria-checked="true">
             <span class="ios-switch-knob"></span>
           </button>
         </div>
@@ -208,8 +256,8 @@
   <div id="toast" class="ios-toast liquid-glass" role="status" aria-live="polite"></div>
 
   <!-- 本地圣诞背景音乐播放器 -->
-  <audio id="bgm-audio" preload="auto" loop playsinline crossorigin="anonymous"></audio>
+  <audio id="bgm-audio" preload="none" loop playsinline crossorigin="anonymous"></audio>
 
-  <script type="module" src="app.js"></script>
+  <script id="entry" type="module" src="app.js"></script>
 </body>
 </html>
